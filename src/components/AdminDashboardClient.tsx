@@ -1,0 +1,1668 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  BarChart3,
+  Camera,
+  CheckCircle2,
+  Crown,
+  Download,
+  ExternalLink,
+  Image as ImageIcon,
+  Loader2,
+  LogOut,
+  QrCode,
+  RefreshCw,
+  Search,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { QrCodeDisplay } from "./QrCodeDisplay";
+import type { CatalogueItem } from "@/lib/catalogue";
+import {
+  INITIAL_STAFF,
+  type AuditLogRecord,
+  type BookingRecord,
+  type CardRecord,
+  type ClubTierRecord,
+  type DynamicTillToken,
+  type FeedbackRecord,
+  type LoyaltyAccountRecord,
+  type MembershipAccountRecord,
+  type PaymentRecord,
+  type ReferralRecord,
+  type StaffProfile,
+} from "@/lib/types";
+import { cn, formatLagosDate, formatLagosDateTime, formatNaira } from "@/lib/utils";
+
+type AdminBooking = BookingRecord & { hairstyleSignedUrl?: string | null };
+
+interface DashboardPayload {
+  ok: boolean;
+  viewer: StaffProfile;
+  backend: {
+    mode: "supabase_live" | "local_dev_store";
+    supabaseUrlConfigured: boolean;
+    supabaseKeysConfigured: boolean;
+  };
+  staff: StaffProfile[];
+  catalogue: CatalogueItem[];
+  clubTiers: ClubTierRecord[];
+  settings: {
+    address: string;
+    electronicLoyaltyEnabled: boolean;
+    onlineNonClubEarnsLoyalty: boolean;
+    personalClipperPriceNgn: number;
+    cardDeliveryFeeNgn: number;
+    maxFamilyMembers: number;
+    productOrdersInApp: boolean;
+    complaintFirstResponseSlaHours: number;
+    complaintEscalationHours: number;
+  };
+  bookings: AdminBooking[];
+  memberships: MembershipAccountRecord[];
+  cards: CardRecord[];
+  payments: PaymentRecord[];
+  loyaltyAccounts: LoyaltyAccountRecord[];
+  tillTokens: DynamicTillToken[];
+  referrals: ReferralRecord[];
+  feedback: FeedbackRecord[];
+  auditLogs: AuditLogRecord[];
+  reports: {
+    totalBookings: number;
+    activeClubMembers: number;
+    pendingReferrals: number;
+    clubRevenueNgn: number;
+    giftRevenueNgn: number;
+    memberVisitRevenueNgn: number;
+    walkInVisitRevenueNgn: number;
+    giftCardsSold: number;
+    giftCardsRedeemed: number;
+    giftCardsExpired: number;
+    loyaltyHalfPriceRewardsGiven: number;
+    loyaltyFreeRewardsGiven: number;
+    renewalsDueCount: number;
+  } | null;
+}
+
+type TabKey =
+  | "bookings"
+  | "till_qr"
+  | "club"
+  | "referrals_gifts"
+  | "feedback"
+  | "reports"
+  | "cms";
+
+export function AdminDashboardClient() {
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashboardPayload | null>(null);
+  const [fetchedAtMs, setFetchedAtMs] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<TabKey>("bookings");
+
+  // Auth login state
+  const [loginStaffId, setLoginStaffId] = useState(INITIAL_STAFF[0].id);
+  const [passcode, setPasscode] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+
+  // Lightbox for full-size female hairstyle photo
+  const [lightboxBooking, setLightboxBooking] = useState<AdminBooking | null>(null);
+
+  // Till QR lookup & actions
+  const [tillQuery, setTillQuery] = useState("");
+  const [tillResult, setTillResult] = useState<{
+    scannedCard: CardRecord | null;
+    deactivatedAlert: boolean;
+    memberships: MembershipAccountRecord[];
+    loyalty: LoyaltyAccountRecord[];
+    giftCards: CardRecord[];
+    bookings: BookingRecord[];
+  } | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [giftRedeemCode, setGiftRedeemCode] = useState("");
+  const [giftRedeemMsg, setGiftRedeemMsg] = useState("");
+  const [tillServiceName, setTillServiceName] = useState("Basic Cut (simple trim/haircut)");
+  const [issuedTillToken, setIssuedTillToken] = useState<DynamicTillToken | null>(null);
+
+  // Staff Stamp / Reversal
+  const [stampPhone, setStampPhone] = useState("");
+  const [stampName, setStampName] = useState("");
+  const [stampService, setStampService] = useState("Basic Cut (simple trim/haircut)");
+  const [reverseReason, setReverseReason] = useState("");
+  const [stampStatusMsg, setStampStatusMsg] = useState("");
+
+  // In-salon club join
+  const [enrolName, setEnrolName] = useState("");
+  const [enrolPhone, setEnrolPhone] = useState("");
+  const [enrolEmail, setEnrolEmail] = useState("");
+  const [enrolTierId, setEnrolTierId] = useState("premium");
+  const [enrolType, setEnrolType] = useState<"single" | "family">("single");
+  const [enrolChannel, setEnrolChannel] = useState<"cash" | "pos" | "bank_transfer">("pos");
+  const [enrolProofRef, setEnrolProofRef] = useState("");
+  const [enrolMsg, setEnrolMsg] = useState("");
+
+  // CMS edit state
+  const [cmsSearch, setCmsSearch] = useState("");
+  const [editingItem, setEditingItem] = useState<CatalogueItem | null>(null);
+  const [cmsMsg, setCmsMsg] = useState("");
+
+  // Action feedback toast
+  const [toast, setToast] = useState("");
+
+  const fetchDashboard = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/dashboard");
+      if (res.ok) {
+        const json = (await res.json()) as DashboardPayload;
+        setData(json);
+        setFetchedAtMs(Date.now());
+      } else {
+        setData(null);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/dashboard")
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const json = (await res.json()) as DashboardPayload;
+          setData(json);
+          setFetchedAtMs(Date.now());
+        } else {
+          setData(null);
+        }
+      })
+      .catch(() => {
+        if (active) setData(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Optional camera QR scanner using html5-qrcode
+  useEffect(() => {
+    if (!scannerOpen) return;
+    let html5Scanner: { stop: () => Promise<void>; clear: () => void } | null = null;
+    let cancelled = false;
+
+    import("html5-qrcode").then(({ Html5Qrcode }) => {
+      if (cancelled) return;
+      const qr = new Html5Qrcode("be-till-qr-reader");
+      html5Scanner = qr;
+      qr.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          setTillQuery(decodedText);
+          setScannerOpen(false);
+          qr.stop().catch(() => {});
+        },
+        () => {}
+      ).catch(() => {
+        setToast("Camera unavailable — use manual QR code or phone search below.");
+        setScannerOpen(false);
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      if (html5Scanner) {
+        html5Scanner.stop().catch(() => {});
+      }
+    };
+  }, [scannerOpen]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError("");
+    setSigningIn(true);
+    try {
+      const res = await fetch("/api/auth/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          staffId: loginStaffId,
+          passcode,
+          mfaCode,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error ?? "Sign-in failed.");
+      }
+      await fetchDashboard();
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : "Login error.");
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/staff", { method: "DELETE" });
+    setData(null);
+  };
+
+  const handleBookingStatus = async (
+    bookingId: string,
+    status: BookingRecord["status"]
+  ) => {
+    const res = await fetch("/api/admin/dashboard", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "booking_status", bookingId, status }),
+    });
+    if (res.ok) {
+      setToast(`Booking status updated to ${status}.`);
+      fetchDashboard();
+    }
+  };
+
+  const handleTillLookup = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!tillQuery.trim()) return;
+    const res = await fetch(
+      `/api/admin/dashboard?lookup=${encodeURIComponent(tillQuery)}`
+    );
+    const json = await res.json();
+    if (res.ok) {
+      setTillResult(json);
+    } else {
+      setToast(json.error ?? "Lookup failed.");
+    }
+  };
+
+  const handleIssueTillToken = async () => {
+    const res = await fetch("/api/loyalty", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "issue_till_token",
+        serviceName: tillServiceName,
+      }),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      tillToken?: DynamicTillToken;
+      error?: string;
+    };
+    if (res.ok && json.tillToken) {
+      setIssuedTillToken(json.tillToken);
+      setToast(`Single-use token ${json.tillToken.token} generated (5 min TTL).`);
+    } else {
+      setToast(json.error ?? "Could not issue token.");
+    }
+  };
+
+  const handleStaffStamp = async (action: "staff_stamp" | "staff_reverse") => {
+    setStampStatusMsg("");
+    const res = await fetch("/api/loyalty", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action,
+        phone: stampPhone,
+        customerName: stampName,
+        serviceName: stampService,
+        reason: reverseReason,
+      }),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      account?: LoyaltyAccountRecord;
+    };
+    if (!res.ok || !json.ok || !json.account) {
+      setStampStatusMsg(json.error ?? "Failed.");
+    } else {
+      setStampStatusMsg(
+        `Updated ${json.account.customerName}: Round ${json.account.round}, ${json.account.paidStampsInRound}/4 stamps.`
+      );
+      fetchDashboard();
+    }
+  };
+
+  const handleGiftRedeem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGiftRedeemMsg("");
+    const res = await fetch("/api/gift-cards", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ qrOrCode: giftRedeemCode }),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      card?: CardRecord;
+    };
+    if (res.ok && json.ok && json.card) {
+      setGiftRedeemMsg(
+        `Redeemed ${json.card.cardNumber} (${formatNaira(json.card.valueNgn ?? 0)}).`
+      );
+      setGiftRedeemCode("");
+      fetchDashboard();
+    } else {
+      setGiftRedeemMsg(json.error ?? "Redemption rejected.");
+    }
+  };
+
+  const handleInSalonEnrol = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEnrolMsg("");
+    const res = await fetch("/api/admin/dashboard", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "in_salon_enrol",
+        fullName: enrolName,
+        phone: enrolPhone,
+        email: enrolEmail,
+        tierId: enrolTierId,
+        membershipType: enrolType,
+        channel: enrolChannel,
+        proofRef: enrolProofRef,
+        deliveryMethod: "pickup",
+      }),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      membership?: MembershipAccountRecord;
+    };
+    if (res.ok && json.ok && json.membership) {
+      setEnrolMsg(
+        `Enrolled ${json.membership.fullName} (${json.membership.membershipNumber}) — digital ID active & printed ID queued.`
+      );
+      setEnrolName("");
+      setEnrolPhone("");
+      setEnrolEmail("");
+      setEnrolProofRef("");
+      fetchDashboard();
+    } else {
+      setEnrolMsg(json.error ?? "In-salon enrolment failed.");
+    }
+  };
+
+  const handleReplaceLostCard = async (cardId: string) => {
+    const res = await fetch("/api/admin/dashboard", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "replace_lost_card",
+        cardId,
+        reason: "Customer reported card lost — replaced via admin",
+      }),
+    });
+    const json = (await res.json()) as { ok?: boolean; error?: string };
+    if (res.ok) {
+      setToast("Old card deactivated & new replacement QR issued.");
+      fetchDashboard();
+    } else {
+      setToast(json.error ?? "Could not replace card.");
+    }
+  };
+
+  const handleReviewReferral = async (
+    referralId: string,
+    decision: "verified" | "rejected"
+  ) => {
+    const reason = window.prompt(
+      `Enter mandatory staff reason to mark referral ${decision}:`,
+      decision === "verified" ? "Verified paid first visit at till" : "No matching paid visit found"
+    );
+    if (!reason) return;
+    const res = await fetch("/api/loyalty", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "review_referral",
+        referralId,
+        decision,
+        reason,
+      }),
+    });
+    if (res.ok) {
+      setToast(`Referral marked ${decision} (reason logged).`);
+      fetchDashboard();
+    }
+  };
+
+  const handleFeedbackAction = async (payload: {
+    feedbackId: string;
+    status?: FeedbackRecord["status"];
+    noteBody?: string;
+    testimonialPublished?: boolean;
+  }) => {
+    const res = await fetch("/api/feedback", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json()) as { ok?: boolean; error?: string };
+    if (res.ok) {
+      setToast("Feedback record updated.");
+      fetchDashboard();
+    } else {
+      setToast(json.error ?? "Action blocked by RBAC policy.");
+    }
+  };
+
+  const handleSaveCatalogueEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem) return;
+    const res = await fetch("/api/admin/dashboard", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_catalogue_item",
+        id: editingItem.id,
+        name: editingItem.name,
+        priceNgn: editingItem.priceNgn,
+        durationMinutes: editingItem.durationMinutes,
+        description: editingItem.description,
+      }),
+    });
+    const json = (await res.json()) as { ok?: boolean; error?: string };
+    if (res.ok) {
+      setCmsMsg(`Saved "${editingItem.name}" (${formatNaira(editingItem.priceNgn)}).`);
+      setEditingItem(null);
+      fetchDashboard();
+    } else {
+      setCmsMsg(json.error ?? "Failed to save.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-ivory-50 flex items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-navy-900" />
+      </div>
+    );
+  }
+
+  if (!data) {
+    const selectedProfile = INITIAL_STAFF.find((s) => s.id === loginStaffId);
+    const needsMfa =
+      selectedProfile?.role === "owner_admin" ||
+      selectedProfile?.role === "front_desk";
+
+    return (
+      <div className="min-h-screen bg-ivory-50 py-14 px-4">
+        <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-white p-6 sm:p-8 shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold-700">
+            <ShieldCheck className="h-4 w-4" />
+            Role-Based Staff &amp; Admin Access
+          </div>
+          <h1 className="mt-2 font-serif text-2xl font-semibold text-navy-900">
+            Born Elite Staff Portal
+          </h1>
+          <p className="mt-2 text-xs text-muted leading-relaxed">
+            Each role sees only what it needs (Owner/Admin, Front Desk, Barber, Stylist, Spa/Nails/Lashes, Tattoo). MFA is enforced on Owner/Admin and Front Desk accounts.
+          </p>
+
+          <div className="mt-4 rounded-[10px] bg-ivory-50 border border-hairline p-3 text-[11px] text-navy-800 space-y-1">
+            <p className="font-semibold">Staging Demo Credentials (for RBAC audit testing):</p>
+            <p>Passcode: <code className="font-mono font-bold">ELITE2026</code> · MFA (Owner/Front Desk): <code className="font-mono font-bold">123456</code></p>
+          </div>
+
+          <form onSubmit={handleLogin} className="mt-5 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-navy-900">
+                Select Staff Role / Account
+              </label>
+              <select
+                value={loginStaffId}
+                onChange={(e) => setLoginStaffId(e.target.value)}
+                className="mt-1 w-full rounded-[10px] border border-hairline bg-white px-3 py-2.5 text-sm"
+              >
+                {INITIAL_STAFF.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} — {s.roleLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-navy-900">
+                Staff Passcode *
+              </label>
+              <input
+                type="password"
+                required
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="ELITE2026"
+                className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            {needsMfa && (
+              <div>
+                <label className="block text-xs font-semibold text-navy-900">
+                  MFA 6-Digit Code (Mandatory for {selectedProfile?.roleLabel}) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="123456"
+                  className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm font-mono"
+                />
+              </div>
+            )}
+
+            {loginError && (
+              <div className="rounded-[10px] bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+            >
+              {signingIn ? "Signing In..." : "Sign In to Staff Portal"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const viewer = data.viewer;
+  const isOwner = viewer.role === "owner_admin";
+  const isDeskOrOwner =
+    viewer.role === "owner_admin" || viewer.role === "front_desk";
+
+  const availableTabs: { id: TabKey; label: string }[] = [
+    { id: "bookings", label: `Bookings (${data.bookings.length})` },
+    ...(isDeskOrOwner
+      ? [
+          { id: "till_qr" as TabKey, label: "Till QR & Stamps" },
+          { id: "club" as TabKey, label: `Club (${data.memberships.length})` },
+          {
+            id: "referrals_gifts" as TabKey,
+            label: `Referrals & Gifts (${data.referrals.length})`,
+          },
+          {
+            id: "feedback" as TabKey,
+            label: `Feedback Inbox (${data.feedback.length})`,
+          },
+          { id: "reports" as TabKey, label: "Reports & Payments" },
+        ]
+      : []),
+    ...(isOwner ? [{ id: "cms" as TabKey, label: "No-Dev CMS & Settings" }] : []),
+  ];
+
+  return (
+    <div className="min-h-screen bg-ivory-50 py-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Top Bar + Database Mode Banner */}
+        <div className="flex flex-col gap-4 rounded-2xl bg-navy-900 p-6 text-white sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full bg-gold-500 px-2.5 py-0.5 font-bold text-navy-950 uppercase">
+                {viewer.roleLabel}
+              </span>
+              <span className="rounded-full border border-white/25 px-2.5 py-0.5 text-white/85">
+                DB:{" "}
+                {data.backend.mode === "supabase_live"
+                  ? "Live Supabase PostgreSQL"
+                  : "Local Dev Store (Paste NEXT_PUBLIC_SUPABASE_URL in .env.local to go live)"}
+              </span>
+            </div>
+            <h1 className="mt-2 font-serif text-2xl font-semibold">
+              {viewer.name}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={fetchDashboard}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-4 py-2 text-xs font-semibold hover:bg-white/10"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </button>
+            {isOwner && (
+              <a
+                href="/api/admin/dashboard?export=csv"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-4 py-2 text-xs font-bold text-navy-950 hover:bg-gold-400"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold hover:bg-white/20"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Switch Role / Sign Out
+            </button>
+          </div>
+        </div>
+
+        {toast && (
+          <div className="flex items-center justify-between rounded-[10px] border border-gold-500/45 bg-white px-4 py-3 text-xs font-semibold text-navy-900 shadow-xs">
+            <span>{toast}</span>
+            <button type="button" onClick={() => setToast("")}>
+              <X className="h-4 w-4 text-muted" />
+            </button>
+          </div>
+        )}
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap gap-2">
+          {availableTabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={cn(
+                "rounded-full px-4 py-2 text-xs font-semibold transition-colors",
+                activeTab === t.id
+                  ? "bg-navy-900 text-white"
+                  : "bg-white border border-hairline text-navy-900 hover:border-gold-500"
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* =================================================================
+            TAB 1: BOOKINGS & FEMALE HAIRSTYLE PHOTO VIEW (SEC 3)
+           ================================================================= */}
+        {activeTab === "bookings" && (
+          <div className="space-y-4">
+            {data.bookings.length === 0 ? (
+              <div className="rounded-2xl border border-hairline bg-white p-10 text-center text-sm text-muted">
+                No bookings recorded yet. Create a test booking on <code className="bg-ivory-100 px-1 rounded">/book</code> to see hairstyle names, descriptions, and full-size signed photo lightbox here.
+              </div>
+            ) : (
+              <div className="grid gap-4">
+                {data.bookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="rounded-2xl border border-hairline bg-white p-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"
+                  >
+                    <div className="space-y-2 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-mono font-bold text-navy-900">
+                          {b.bookingRef}
+                        </span>
+                        <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[10px] font-bold uppercase text-gold-400">
+                          {b.status}
+                        </span>
+                        <span className="rounded-full bg-ivory-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-navy-800">
+                          {b.category}
+                        </span>
+                        {b.hairstylePhotoPath && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                            <ImageIcon className="h-3 w-3" />
+                            Photo Attached
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-serif text-lg font-semibold text-navy-900">
+                        {b.serviceNameSnapshot}
+                      </h3>
+
+                      <div className="grid gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2 lg:grid-cols-3">
+                        <p>
+                          <strong className="text-navy-900">Client:</strong>{" "}
+                          {b.customerName} ({b.customerPhoneE164})
+                        </p>
+                        <p>
+                          <strong className="text-navy-900">Time:</strong>{" "}
+                          {formatLagosDateTime(b.scheduledStart)}
+                        </p>
+                        <p>
+                          <strong className="text-navy-900">Price:</strong>{" "}
+                          {formatNaira(b.priceChargedNgn, b.isFromPriceSnapshot)} (
+                          {b.priceCategory.replaceAll("_", " ")})
+                        </p>
+                      </div>
+
+                      {(b.hairstyleName || b.hairstyleDescription || b.hairstyleSignedUrl) && (
+                        <div className="mt-3 rounded-[10px] border border-gold-500/40 bg-ivory-50 p-3.5 flex flex-col sm:flex-row gap-4 sm:items-center">
+                          {b.hairstyleSignedUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxBooking(b)}
+                              className="relative group shrink-0 text-left"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={b.hairstyleSignedUrl}
+                                alt={`Hairstyle request for ${b.customerName}`}
+                                className="h-24 w-24 rounded-[10px] object-cover border border-hairline"
+                              />
+                              <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-gold-700">
+                                <ExternalLink className="h-3 w-3" /> Open Full Size
+                              </span>
+                            </button>
+                          )}
+                          <div className="text-xs space-y-1">
+                            <p className="font-semibold text-navy-900">
+                              Requested Hairstyle: {b.hairstyleName || "Not named"}
+                            </p>
+                            {b.hairstyleDescription && (
+                              <p className="text-muted leading-relaxed">
+                                {b.hairstyleDescription}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                      {(["arrived", "completed", "cancelled", "no_show"] as const).map(
+                        (nextStatus) => (
+                          <button
+                            key={nextStatus}
+                            type="button"
+                            onClick={() => handleBookingStatus(b.id, nextStatus)}
+                            disabled={b.status === nextStatus}
+                            className="rounded-full border border-hairline px-3 py-1.5 text-[11px] font-semibold capitalize hover:border-navy-900 disabled:opacity-40"
+                          >
+                            {nextStatus.replace("_", " ")}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 2: TILL QR SCANNER, SINGLE-USE LOYALTY TOKENS & GIFT REDEEM
+           ================================================================= */}
+        {activeTab === "till_qr" && isDeskOrOwner && (
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left: Till Lookup & Camera Scanner */}
+            <div className="lg:col-span-6 space-y-6">
+              <div className="rounded-2xl border border-hairline bg-white p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-serif text-xl font-semibold text-navy-900">
+                    Scan QR or Search Customer at Till
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3.5 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <Camera className="h-3.5 w-3.5 text-gold-400" />
+                    {scannerOpen ? "Stop Camera" : "Scan QR"}
+                  </button>
+                </div>
+
+                {scannerOpen && (
+                  <div
+                    id="be-till-qr-reader"
+                    className="rounded-[10px] overflow-hidden border border-hairline"
+                  />
+                )}
+
+                <form onSubmit={handleTillLookup} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={tillQuery}
+                    onChange={(e) => setTillQuery(e.target.value)}
+                    placeholder="QR token (BEC/BEL/BEG), name, or phone..."
+                    className="flex-1 rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1 rounded-[10px] bg-navy-900 px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    <Search className="h-4 w-4" />
+                    Find
+                  </button>
+                </form>
+
+                {tillResult && (
+                  <div className="space-y-3 pt-2 border-t border-hairline text-xs">
+                    {tillResult.deactivatedAlert && (
+                      <div className="rounded-[10px] bg-red-600 p-3 text-white font-bold flex items-center gap-2">
+                        <ShieldAlert className="h-5 w-5 shrink-0" />
+                        DEACTIVATED / REPLACED CARD — DO NOT HONOUR!
+                      </div>
+                    )}
+                    <p>
+                      Matched: <strong>{tillResult.memberships.length}</strong> club accounts ·{" "}
+                      <strong>{tillResult.loyalty.length}</strong> loyalty records ·{" "}
+                      <strong>{tillResult.giftCards.length}</strong> gift cards ·{" "}
+                      <strong>{tillResult.bookings.length}</strong> bookings
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Atomic Single-Use Gift Card Redemption */}
+              <form
+                onSubmit={handleGiftRedeem}
+                className="rounded-2xl border border-hairline bg-white p-6 space-y-3"
+              >
+                <h3 className="font-serif text-lg font-semibold text-navy-900">
+                  Redeem Gift Card (Atomic Single-Use)
+                </h3>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={giftRedeemCode}
+                    onChange={(e) => setGiftRedeemCode(e.target.value)}
+                    placeholder="BE-GFT-... or BEG-... QR token"
+                    className="flex-1 rounded-[10px] border border-hairline px-3.5 py-2 text-sm font-mono uppercase"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-[10px] bg-gold-500 px-4 py-2 text-xs font-bold text-navy-950 hover:bg-gold-400"
+                  >
+                    Redeem
+                  </button>
+                </div>
+                {giftRedeemMsg && (
+                  <p className="text-xs font-semibold text-navy-900">
+                    {giftRedeemMsg}
+                  </p>
+                )}
+              </form>
+            </div>
+
+            {/* Right: Issue Dynamic Till QR Token + Direct Staff Stamp/Reversal */}
+            <div className="lg:col-span-6 space-y-6">
+              <div className="rounded-2xl border border-hairline bg-white p-6 space-y-4">
+                <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
+                  <QrCode className="h-4 w-4" />
+                  Electronic Loyalty Anti-Fraud (Sec 9)
+                </div>
+                <h3 className="font-serif text-lg font-semibold text-navy-900">
+                  Issue Single-Use 5-Minute Till QR Token
+                </h3>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={tillServiceName}
+                    onChange={(e) => setTillServiceName(e.target.value)}
+                    placeholder="Qualifying paid service..."
+                    className="flex-1 rounded-[10px] border border-hairline px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleIssueTillToken}
+                    className="rounded-[10px] bg-navy-900 px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Generate Till Token
+                  </button>
+                </div>
+                {issuedTillToken && (
+                  <div className="rounded-[10px] bg-ivory-50 border border-hairline p-4 flex items-center justify-between gap-4">
+                    <div className="text-xs space-y-1">
+                      <p className="font-semibold text-navy-900">
+                        Show Customer to Claim on /loyalty:
+                      </p>
+                      <p className="font-mono text-base font-bold text-gold-700">
+                        {issuedTillToken.token}
+                      </p>
+                      <p className="text-muted">
+                        Single use · Expires {formatLagosDateTime(issuedTillToken.expiresAt)}
+                      </p>
+                    </div>
+                    <QrCodeDisplay value={issuedTillToken.token} size={84} />
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-hairline bg-white p-6 space-y-3">
+                <h3 className="font-serif text-lg font-semibold text-navy-900">
+                  Staff Direct Stamp / Owner Reversal
+                </h3>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <input
+                    type="tel"
+                    value={stampPhone}
+                    onChange={(e) => setStampPhone(e.target.value)}
+                    placeholder="Customer phone (0814...)"
+                    className="rounded-[10px] border border-hairline px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={stampName}
+                    onChange={(e) => setStampName(e.target.value)}
+                    placeholder="Customer name"
+                    className="rounded-[10px] border border-hairline px-3 py-2 text-sm"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={stampService}
+                  onChange={(e) => setStampService(e.target.value)}
+                  placeholder="Qualifying paid service"
+                  className="w-full rounded-[10px] border border-hairline px-3 py-2 text-sm"
+                />
+                {isOwner && (
+                  <input
+                    type="text"
+                    value={reverseReason}
+                    onChange={(e) => setReverseReason(e.target.value)}
+                    placeholder="Mandatory reason (for Owner stamp reversal only)"
+                    className="w-full rounded-[10px] border border-hairline px-3 py-2 text-xs"
+                  />
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleStaffStamp("staff_stamp")}
+                    className="rounded-full bg-navy-900 px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Award Paid Visit Stamp
+                  </button>
+                  {isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => handleStaffStamp("staff_reverse")}
+                      className="rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700"
+                    >
+                      Reverse Stamp (Owner Only)
+                    </button>
+                  )}
+                </div>
+                {stampStatusMsg && (
+                  <p className="text-xs font-medium text-navy-900">{stampStatusMsg}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 3: CLUB MEMBERS & IN-SALON ENROLMENT (C-08)
+           ================================================================= */}
+        {activeTab === "club" && isDeskOrOwner && (
+          <div className="grid gap-6 lg:grid-cols-12">
+            <form
+              onSubmit={handleInSalonEnrol}
+              className="lg:col-span-5 rounded-2xl border border-hairline bg-white p-6 space-y-3"
+            >
+              <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
+                <Crown className="h-4 w-4" />
+                In-Salon Enrolment (C-08)
+              </div>
+              <h2 className="font-serif text-xl font-semibold text-navy-900">
+                Enrol Member at Till (Non-Paystack)
+              </h2>
+              <input
+                type="text"
+                required
+                value={enrolName}
+                onChange={(e) => setEnrolName(e.target.value)}
+                placeholder="Full name *"
+                className="w-full rounded-[10px] border border-hairline px-3 py-2 text-sm"
+              />
+              <input
+                type="tel"
+                required
+                value={enrolPhone}
+                onChange={(e) => setEnrolPhone(e.target.value)}
+                placeholder="Phone (0814...) *"
+                className="w-full rounded-[10px] border border-hairline px-3 py-2 text-sm"
+              />
+              <input
+                type="email"
+                required
+                value={enrolEmail}
+                onChange={(e) => setEnrolEmail(e.target.value)}
+                placeholder="Email *"
+                className="w-full rounded-[10px] border border-hairline px-3 py-2 text-sm"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={enrolTierId}
+                  onChange={(e) => setEnrolTierId(e.target.value)}
+                  className="rounded-[10px] border border-hairline bg-white px-3 py-2 text-xs"
+                >
+                  {data.clubTiers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={enrolType}
+                  onChange={(e) =>
+                    setEnrolType(e.target.value as "single" | "family")
+                  }
+                  className="rounded-[10px] border border-hairline bg-white px-3 py-2 text-xs"
+                >
+                  <option value="single">Single</option>
+                  <option value="family">Family</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={enrolChannel}
+                  onChange={(e) =>
+                    setEnrolChannel(
+                      e.target.value as "cash" | "pos" | "bank_transfer"
+                    )
+                  }
+                  className="rounded-[10px] border border-hairline bg-white px-3 py-2 text-xs"
+                >
+                  <option value="pos">POS Terminal</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="cash">Cash</option>
+                </select>
+                <input
+                  type="text"
+                  required
+                  value={enrolProofRef}
+                  onChange={(e) => setEnrolProofRef(e.target.value)}
+                  placeholder="Receipt / POS Ref *"
+                  className="rounded-[10px] border border-hairline px-3 py-2 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full rounded-full bg-navy-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"
+              >
+                Activate Membership &amp; Queue Printed Card
+              </button>
+              {enrolMsg && (
+                <p className="text-xs font-medium text-emerald-700">{enrolMsg}</p>
+              )}
+            </form>
+
+            <div className="lg:col-span-7 space-y-3">
+              {data.memberships.length === 0 ? (
+                <div className="rounded-2xl border border-hairline bg-white p-8 text-center text-xs text-muted">
+                  No club memberships yet.
+                </div>
+              ) : (
+                data.memberships.map((m) => (
+                  <div
+                    key={m.id}
+                    className="rounded-2xl border border-hairline bg-white p-5 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-navy-900">
+                          {m.membershipNumber}
+                        </span>
+                        <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[10px] font-bold uppercase text-gold-400">
+                          {m.status} · {m.enrolledVia}
+                        </span>
+                      </div>
+                      <p className="text-sm font-semibold text-navy-900">
+                        {m.fullName} ({m.tierName} · {m.membershipType})
+                      </p>
+                      <p className="text-muted">
+                        {m.phoneE164} · Covered: {m.members.length} · Print:{" "}
+                        {m.printFulfilmentStatus}
+                      </p>
+                      {m.expiresAt && (
+                        <p className="text-muted">
+                          Expires {formatLagosDate(m.expiresAt)}
+                        </p>
+                      )}
+                    </div>
+
+                    {isOwner && m.cardId && m.status === "active" && (
+                      <button
+                        type="button"
+                        onClick={() => handleReplaceLostCard(m.cardId!)}
+                        className="rounded-full border border-red-200 px-3.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Deactivate Lost Card &amp; Replace
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 4: REFERRALS & GIFT CARDS
+           ================================================================= */}
+        {activeTab === "referrals_gifts" && isDeskOrOwner && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-hairline bg-white p-6 space-y-3">
+              <h2 className="font-serif text-xl font-semibold text-navy-900">
+                Referrals Awaiting Verification ({data.referrals.length})
+              </h2>
+              {data.referrals.length === 0 ? (
+                <p className="text-xs text-muted">No referrals submitted yet.</p>
+              ) : (
+                data.referrals.map((r) => (
+                  <div
+                    key={r.id}
+                    className="rounded-[10px] border border-hairline p-3.5 text-xs space-y-2"
+                  >
+                    <div className="flex justify-between font-semibold">
+                      <span>
+                        {r.referrerName} ({r.referrerPhoneE164}) →{" "}
+                        {r.referredName} ({r.referredPhoneE164})
+                      </span>
+                      <span className="uppercase text-gold-700">{r.status}</span>
+                    </div>
+                    <p className="text-muted">
+                      First Visit: {r.firstVisitDate}{" "}
+                      {r.evidenceNote ? `· ${r.evidenceNote}` : ""}
+                    </p>
+                    {r.status === "pending" ? (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleReviewReferral(r.id, "verified")}
+                          className="rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white"
+                        >
+                          Approve Paid Referral
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleReviewReferral(r.id, "rejected")}
+                          className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-semibold text-red-700"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-muted">
+                        Reviewed by {r.reviewedByStaffName}: {r.reviewReason}
+                      </p>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-hairline bg-white p-6 space-y-3">
+              <h2 className="font-serif text-xl font-semibold text-navy-900">
+                Issued Cards Ledger ({data.cards.length})
+              </h2>
+              {data.cards.length === 0 ? (
+                <p className="text-xs text-muted">No digital or printed cards issued yet.</p>
+              ) : (
+                data.cards.slice(0, 20).map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-[10px] border border-hairline p-3 text-xs flex justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-mono font-bold text-navy-900">
+                        {c.cardNumber} ({c.cardType})
+                      </p>
+                      <p className="text-muted">
+                        {c.ownerName}
+                        {c.valueNgn ? ` · ${formatNaira(c.valueNgn)}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "self-start rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase",
+                        c.status === "active"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : c.status === "replaced" || c.status === "voided_refunded"
+                          ? "bg-red-100 text-red-700"
+                          : "bg-ivory-100 text-navy-800"
+                      )}
+                    >
+                      {c.status}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 5: COMPLAINTS & FEEDBACK INBOX (NAMED-STAFF FIREWALL)
+           ================================================================= */}
+        {activeTab === "feedback" && isDeskOrOwner && (
+          <div className="space-y-4">
+            {data.feedback.length === 0 ? (
+              <div className="rounded-2xl border border-hairline bg-white p-10 text-center text-xs text-muted">
+                No complaints or remarks visible for your account. (Named-staff firewall automatically hides any complaint referencing the signed-in user.)
+              </div>
+            ) : (
+              data.feedback.map((f) => {
+                const ageHours =
+                  fetchedAtMs > 0
+                    ? (fetchedAtMs - new Date(f.createdAt).getTime()) / 3_600_000
+                    : 0;
+                const overdue =
+                  f.type === "complaint" &&
+                  f.status !== "resolved" &&
+                  f.status !== "closed" &&
+                  ageHours >= data.settings.complaintFirstResponseSlaHours;
+
+                return (
+                  <div
+                    key={f.id}
+                    className={cn(
+                      "rounded-2xl border bg-white p-5 space-y-3",
+                      overdue ? "border-red-300" : "border-hairline"
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-navy-900">
+                          {f.referenceCode}
+                        </span>
+                        <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[10px] font-bold uppercase text-gold-400">
+                          {f.type.replace("_", " ")} · {f.status}
+                        </span>
+                        {overdue && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700">
+                            <AlertTriangle className="h-3 w-3" />
+                            SLA Overdue
+                          </span>
+                        )}
+                        {f.namedStaffName && (
+                          <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                            Firewall excludes: {f.namedStaffName}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-muted">
+                        {formatLagosDateTime(f.createdAt)} · {f.rating}/5 ★
+                      </span>
+                    </div>
+
+                    <p className="text-sm text-navy-900 leading-relaxed">
+                      {f.message}
+                    </p>
+                    <p className="text-xs text-muted">
+                      From: <strong>{f.customerName}</strong> ({f.customerContact}) · Category: {f.category}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-hairline">
+                      {(["in_review", "responded", "resolved"] as const).map(
+                        (st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() =>
+                              handleFeedbackAction({ feedbackId: f.id, status: st })
+                            }
+                            className="rounded-full border border-hairline px-3 py-1 text-[11px] font-semibold hover:border-navy-900"
+                          >
+                            Mark {st.replace("_", " ")}
+                          </button>
+                        )
+                      )}
+
+                      {isOwner && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleFeedbackAction({
+                              feedbackId: f.id,
+                              status: "closed",
+                            })
+                          }
+                          className="rounded-full border border-navy-900 px-3 py-1 text-[11px] font-semibold text-navy-900"
+                        >
+                          Close / Archive (Owner Only)
+                        </button>
+                      )}
+
+                      {isOwner &&
+                        f.type === "positive_remark" &&
+                        f.testimonialConsent && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleFeedbackAction({
+                                feedbackId: f.id,
+                                testimonialPublished: !f.testimonialPublished,
+                              })
+                            }
+                            className={cn(
+                              "rounded-full px-3 py-1 text-[11px] font-semibold",
+                              f.testimonialPublished
+                                ? "bg-emerald-700 text-white"
+                                : "border border-gold-500 text-gold-700"
+                            )}
+                          >
+                            {f.testimonialPublished
+                              ? "Published Testimonial (Click to Revoke)"
+                              : "Publish as Public Testimonial"}
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 6: REPORTS, PAYSTACK REFERENCES & AUDIT LOG
+           ================================================================= */}
+        {activeTab === "reports" && isDeskOrOwner && data.reports && (
+          <div className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-hairline bg-white p-5">
+                <p className="text-xs text-muted flex items-center gap-1.5">
+                  <BarChart3 className="h-4 w-4 text-gold-700" />
+                  Club + Gift Revenue
+                </p>
+                <p className="mt-2 font-serif text-2xl font-bold text-navy-900">
+                  {formatNaira(
+                    data.reports.clubRevenueNgn + data.reports.giftRevenueNgn
+                  )}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-hairline bg-white p-5">
+                <p className="text-xs text-muted">Member vs Walk-In Visits</p>
+                <p className="mt-2 text-sm font-bold text-navy-900">
+                  {formatNaira(data.reports.memberVisitRevenueNgn)} /{" "}
+                  {formatNaira(data.reports.walkInVisitRevenueNgn)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-hairline bg-white p-5">
+                <p className="text-xs text-muted">Gift Cards Sold / Used</p>
+                <p className="mt-2 font-serif text-2xl font-bold text-navy-900">
+                  {data.reports.giftCardsSold} / {data.reports.giftCardsRedeemed}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-hairline bg-white p-5">
+                <p className="text-xs text-muted">Active Club / Renewals Due</p>
+                <p className="mt-2 font-serif text-2xl font-bold text-navy-900">
+                  {data.reports.activeClubMembers} /{" "}
+                  {data.reports.renewalsDueCount}
+                </p>
+              </div>
+            </div>
+
+            {isOwner && (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="rounded-2xl border border-hairline bg-white p-5 space-y-3">
+                  <h3 className="font-serif text-lg font-semibold text-navy-900">
+                    Payments &amp; Paystack References (Owner Only)
+                  </h3>
+                  {data.payments.length === 0 ? (
+                    <p className="text-xs text-muted">No payments logged yet.</p>
+                  ) : (
+                    data.payments.slice(0, 15).map((p) => (
+                      <div
+                        key={p.id}
+                        className="rounded-[10px] border border-hairline p-3 text-xs flex justify-between"
+                      >
+                        <div>
+                          <p className="font-mono font-bold text-navy-900">
+                            {p.reference}
+                          </p>
+                          <p className="text-muted">
+                            {p.customerName} · {p.purpose} ({p.channel})
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold text-navy-900">
+                            {formatNaira(p.amountNgn)}
+                          </p>
+                          <span className="uppercase text-[10px] font-bold text-gold-700">
+                            {p.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-hairline bg-white p-5 space-y-3">
+                  <h3 className="font-serif text-lg font-semibold text-navy-900">
+                    Immutable Privileged Audit Log
+                  </h3>
+                  {data.auditLogs.length === 0 ? (
+                    <p className="text-xs text-muted">No audit events recorded yet.</p>
+                  ) : (
+                    data.auditLogs.slice(0, 15).map((a) => (
+                      <div
+                        key={a.id}
+                        className="rounded-[10px] border border-hairline p-2.5 text-xs"
+                      >
+                        <p className="font-semibold text-navy-900">
+                          {a.action}{" "}
+                          <span className="text-muted font-normal">
+                            by {a.actorName}
+                          </span>
+                        </p>
+                        {a.reason && <p className="text-muted">{a.reason}</p>}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 7: NO-DEV CMS & CATALOGUE EDITOR (OWNER ONLY)
+           ================================================================= */}
+        {activeTab === "cms" && isOwner && (
+          <div className="rounded-2xl border border-hairline bg-white p-6 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
+                  <Settings className="h-4 w-4" />
+                  No-Developer Service &amp; Price Manager
+                </div>
+                <h2 className="font-serif text-xl font-semibold text-navy-900">
+                  Edit All {data.catalogue.length} Section 14 Items Live
+                </h2>
+              </div>
+              <input
+                type="search"
+                value={cmsSearch}
+                onChange={(e) => setCmsSearch(e.target.value)}
+                placeholder="Search item to edit..."
+                className="w-full sm:w-72 rounded-full border border-hairline px-4 py-2 text-sm"
+              />
+            </div>
+
+            {cmsMsg && (
+              <div className="rounded-[10px] bg-emerald-50 border border-emerald-200 p-3 text-xs font-semibold text-emerald-800 inline-flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4" />
+                {cmsMsg}
+              </div>
+            )}
+
+            {editingItem && (
+              <form
+                onSubmit={handleSaveCatalogueEdit}
+                className="rounded-2xl border border-gold-500 bg-ivory-50 p-5 space-y-3"
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-gold-700">
+                  Editing {editingItem.id} (Section {editingItem.prdSection})
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    value={editingItem.name}
+                    onChange={(e) =>
+                      setEditingItem({ ...editingItem, name: e.target.value })
+                    }
+                    className="sm:col-span-2 rounded-[10px] border border-hairline bg-white px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    value={editingItem.priceNgn}
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        priceNgn: Number(e.target.value),
+                      })
+                    }
+                    className="rounded-[10px] border border-hairline bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <input
+                    type="number"
+                    min={5}
+                    value={editingItem.durationMinutes ?? 45}
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        durationMinutes: Number(e.target.value),
+                      })
+                    }
+                    placeholder="Duration mins"
+                    className="rounded-[10px] border border-hairline bg-white px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={editingItem.description ?? ""}
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        description: e.target.value,
+                      })
+                    }
+                    placeholder="Customer description (optional)"
+                    className="sm:col-span-2 rounded-[10px] border border-hairline bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-full bg-navy-900 px-5 py-2 text-xs font-semibold text-white"
+                  >
+                    Save Changes Live
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingItem(null)}
+                    className="rounded-full border border-hairline bg-white px-4 py-2 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="max-h-96 overflow-y-auto divide-y divide-hairline">
+              {data.catalogue
+                .filter(
+                  (c) =>
+                    !cmsSearch.trim() ||
+                    c.name.toLowerCase().includes(cmsSearch.toLowerCase()) ||
+                    c.subcategory.toLowerCase().includes(cmsSearch.toLowerCase())
+                )
+                .map((item) => (
+                  <div
+                    key={item.id}
+                    className="py-3 flex items-center justify-between gap-4 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-navy-900">{item.name}</p>
+                      <p className="text-muted">
+                        Sec {item.prdSection} · {item.subcategory} ·{" "}
+                        {item.durationMinutes ? `${item.durationMinutes}m` : "Product"}
+                      </p>
+                      {item.gate0Flag && (
+                        <p className="text-[11px] text-amber-800 font-medium">
+                          Flag: {item.gate0Flag}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-bold text-navy-900">
+                        {formatNaira(item.priceNgn, item.isFromPrice)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingItem({ ...item })}
+                        className="rounded-full border border-hairline px-3 py-1 font-semibold hover:border-navy-900"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Full-Size Hairstyle Photo Lightbox (Sec 3) */}
+      {lightboxBooking && lightboxBooking.hairstyleSignedUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/85 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-size hairstyle photo"
+        >
+          <div className="max-w-2xl w-full rounded-2xl bg-white p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-hairline pb-3">
+              <div>
+                <p className="text-xs font-bold uppercase text-gold-700">
+                  {lightboxBooking.bookingRef} · {lightboxBooking.customerName}
+                </p>
+                <h3 className="font-serif text-lg font-semibold text-navy-900">
+                  {lightboxBooking.hairstyleName || lightboxBooking.serviceNameSnapshot}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxBooking(null)}
+                className="rounded-full border border-hairline p-2 hover:bg-ivory-100"
+                aria-label="Close full-size preview"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxBooking.hairstyleSignedUrl}
+              alt="Full-size customer hairstyle inspiration"
+              className="max-h-[70vh] w-full rounded-[10px] object-contain bg-navy-950"
+            />
+            {lightboxBooking.hairstyleDescription && (
+              <p className="text-xs text-muted">
+                <strong>Customer Notes:</strong> {lightboxBooking.hairstyleDescription}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

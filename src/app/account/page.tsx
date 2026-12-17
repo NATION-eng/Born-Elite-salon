@@ -1,0 +1,407 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CalendarCheck,
+  Crown,
+  Gift,
+  Loader2,
+  LogOut,
+  MessageSquare,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { QrCodeDisplay } from "@/components/QrCodeDisplay";
+import type {
+  BookingRecord,
+  CardRecord,
+  FeedbackRecord,
+  LoyaltyAccountRecord,
+  MembershipAccountRecord,
+  ReferralRecord,
+} from "@/lib/types";
+import { formatLagosDate, formatLagosDateTime, formatNaira } from "@/lib/utils";
+
+interface CustomerPortalPayload {
+  authenticated: boolean;
+  phoneE164?: string;
+  bookings?: BookingRecord[];
+  memberships?: MembershipAccountRecord[];
+  cards?: CardRecord[];
+  loyalty?: LoyaltyAccountRecord | null;
+  referrals?: ReferralRecord[];
+  feedback?: FeedbackRecord[];
+}
+
+export default function CustomerAccountPage() {
+  const [loading, setLoading] = useState(true);
+  const [portal, setPortal] = useState<CustomerPortalPayload | null>(null);
+
+  const [phone, setPhone] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [stagingHint, setStagingHint] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/customer")
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const data = (await res.json()) as CustomerPortalPayload;
+          setPortal(data);
+        } else {
+          setPortal({ authenticated: false });
+        }
+      })
+      .catch(() => {
+        if (active) setPortal({ authenticated: false });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const requestOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/customer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step: "request_otp", phone }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        stagingHint?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? "Unable to send verification code.");
+      }
+      setOtpSent(true);
+      setStagingHint(data.stagingHint ?? "");
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Failed to send OTP.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const verifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/customer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step: "verify_otp", phone, otpCode }),
+      });
+      const data = (await res.json()) as CustomerPortalPayload & {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? "Verification failed.");
+      }
+      setPortal(data);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Invalid code.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const signOut = async () => {
+    await fetch("/api/auth/customer", { method: "DELETE" });
+    setPortal({ authenticated: false });
+    setOtpSent(false);
+    setOtpCode("");
+  };
+
+  if (loading) {
+    return (
+      <div className="bg-ivory-50 min-h-screen py-16 flex items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-navy-900" />
+      </div>
+    );
+  }
+
+  if (!portal?.authenticated) {
+    return (
+      <div className="bg-ivory-50 min-h-screen py-14 px-4">
+        <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-white p-6 sm:p-8 shadow-sm">
+          <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
+            <ShieldCheck className="h-4 w-4" />
+            Verified Phone OTP Sign-In (C-09)
+          </div>
+          <h1 className="mt-2 font-serif text-2xl font-semibold text-navy-900">
+            Access Your Digital Cards &amp; History
+          </h1>
+          <p className="mt-2 text-xs text-muted leading-relaxed">
+            For your privacy, viewing digital Club ID cards, loyalty stamps, gift vouchers, and complaints requires verified phone OTP authentication.
+          </p>
+
+          {!otpSent ? (
+            <form onSubmit={requestOtp} className="mt-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-navy-900">
+                  Phone Number *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0814 874 1382"
+                  className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              {authError && (
+                <p className="text-xs text-red-700 font-medium">{authError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+              >
+                {submitting ? "Sending Code..." : "Send OTP Verification Code"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={verifyOtp} className="mt-6 space-y-4">
+              {stagingHint && (
+                <div className="rounded-[10px] bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                  {stagingHint}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-navy-900">
+                  Enter 6-Digit OTP *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="246810"
+                  className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm font-mono tracking-widest"
+                />
+              </div>
+              {authError && (
+                <p className="text-xs text-red-700 font-medium">{authError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+              >
+                {submitting ? "Verifying..." : "Verify & Open My Account"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOtpSent(false)}
+                className="w-full text-xs text-muted hover:text-navy-900"
+              >
+                Use a different phone number
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const activeClubCards =
+    portal.cards?.filter((c) => c.cardType === "club_membership") ?? [];
+  const giftCards = portal.cards?.filter((c) => c.cardType === "gift") ?? [];
+
+  return (
+    <div className="bg-ivory-50 min-h-screen py-12">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
+              Verified Client Account
+            </p>
+            <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+              {portal.phoneE164}
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={signOut}
+            className="inline-flex items-center gap-2 rounded-full border border-hairline bg-white px-4 py-2 text-xs font-semibold text-navy-900 hover:bg-ivory-100"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out
+          </button>
+        </div>
+
+        {/* Digital Club Cards + Walk-in Loyalty */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-hairline bg-white p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-semibold text-navy-900 inline-flex items-center gap-2">
+                <Crown className="h-5 w-5 text-gold-700" />
+                My Club Membership Cards
+              </h2>
+              <Link href="/club" className="text-xs font-semibold text-gold-700 hover:underline">
+                Join / Upgrade
+              </Link>
+            </div>
+
+            {activeClubCards.length === 0 ? (
+              <p className="text-xs text-muted">
+                No club membership linked to this phone number yet.
+              </p>
+            ) : (
+              activeClubCards.map((card) => (
+                <div
+                  key={card.id}
+                  className="rounded-2xl bg-navy-900 p-5 text-white flex flex-wrap items-center justify-between gap-4"
+                >
+                  <div className="space-y-1 text-xs">
+                    <span className="rounded-full bg-gold-500 px-2.5 py-0.5 text-[10px] font-bold uppercase text-navy-950">
+                      {card.status} · {card.tierName}
+                    </span>
+                    <p className="font-serif text-lg font-semibold pt-1">
+                      {card.ownerName}
+                    </p>
+                    <p className="font-mono text-gold-400">{card.cardNumber}</p>
+                    {card.expiresAt && (
+                      <p className="text-white/70">
+                        Valid until {formatLagosDate(card.expiresAt)}
+                      </p>
+                    )}
+                  </div>
+                  <QrCodeDisplay value={card.qrToken} size={92} />
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-hairline bg-white p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-semibold text-navy-900 inline-flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-gold-700" />
+                Walk-In Loyalty &amp; Referrals
+              </h2>
+              <Link href="/loyalty" className="text-xs font-semibold text-gold-700 hover:underline">
+                Claim Till Code
+              </Link>
+            </div>
+
+            {portal.loyalty ? (
+              <div className="rounded-2xl bg-ivory-50 border border-hairline p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-navy-900">
+                    Round {portal.loyalty.round} · {portal.loyalty.paidStampsInRound} / 4 Stamps
+                  </p>
+                  <p className="font-mono text-muted">{portal.loyalty.cardNumber}</p>
+                  {portal.loyalty.halfPriceRewardReady && (
+                    <p className="text-emerald-700 font-bold">
+                      Half-Price Reward Ready!
+                    </p>
+                  )}
+                  {portal.loyalty.freeServiceRewardReady && (
+                    <p className="text-emerald-700 font-bold">
+                      Free Service Reward Ready!
+                    </p>
+                  )}
+                  <p className="text-muted">
+                    Verified referrals logged:{" "}
+                    <strong>
+                      {portal.referrals?.filter((r) => r.status === "verified").length ?? 0} / 5
+                    </strong>
+                  </p>
+                </div>
+                <QrCodeDisplay value={portal.loyalty.qrToken} size={92} />
+              </div>
+            ) : (
+              <p className="text-xs text-muted">
+                No walk-in loyalty card linked to this number yet. Claim your first stamp at reception or via{" "}
+                <Link href="/loyalty" className="underline text-navy-900">
+                  Electronic Loyalty
+                </Link>
+                .
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Gift Cards, Bookings & Feedback Lists */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="rounded-2xl border border-hairline bg-white p-5 space-y-3">
+            <h3 className="font-serif text-lg font-semibold text-navy-900 inline-flex items-center gap-2">
+              <Gift className="h-4 w-4 text-gold-700" />
+              Gift Cards ({giftCards.length})
+            </h3>
+            {giftCards.length === 0 ? (
+              <p className="text-xs text-muted">No gift cards linked.</p>
+            ) : (
+              giftCards.map((g) => (
+                <div key={g.id} className="rounded-[10px] border border-hairline p-3 text-xs space-y-1">
+                  <div className="flex justify-between font-semibold">
+                    <span>{g.cardNumber}</span>
+                    <span className="uppercase text-gold-700">{g.status}</span>
+                  </div>
+                  <p>{formatNaira(g.valueNgn ?? 0)} {g.serviceName ? `(${g.serviceName})` : ""}</p>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-hairline bg-white p-5 space-y-3">
+            <h3 className="font-serif text-lg font-semibold text-navy-900 inline-flex items-center gap-2">
+              <CalendarCheck className="h-4 w-4 text-gold-700" />
+              Bookings ({portal.bookings?.length ?? 0})
+            </h3>
+            {(portal.bookings?.length ?? 0) === 0 ? (
+              <p className="text-xs text-muted">No bookings under this phone.</p>
+            ) : (
+              portal.bookings?.map((b) => (
+                <div key={b.id} className="rounded-[10px] border border-hairline p-3 text-xs space-y-1">
+                  <div className="flex justify-between font-semibold">
+                    <span>{b.bookingRef}</span>
+                    <span className="uppercase text-gold-700">{b.status}</span>
+                  </div>
+                  <p className="font-medium text-navy-900">{b.serviceNameSnapshot}</p>
+                  <p className="text-muted">{formatLagosDateTime(b.scheduledStart)}</p>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-hairline bg-white p-5 space-y-3">
+            <h3 className="font-serif text-lg font-semibold text-navy-900 inline-flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-gold-700" />
+              Complaints &amp; Remarks ({portal.feedback?.length ?? 0})
+            </h3>
+            {(portal.feedback?.length ?? 0) === 0 ? (
+              <p className="text-xs text-muted">No submissions recorded.</p>
+            ) : (
+              portal.feedback?.map((f) => (
+                <div key={f.id} className="rounded-[10px] border border-hairline p-3 text-xs space-y-1">
+                  <div className="flex justify-between font-semibold">
+                    <span>{f.referenceCode}</span>
+                    <span className="uppercase text-gold-700">{f.status}</span>
+                  </div>
+                  <p className="line-clamp-2 text-muted">{f.message}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

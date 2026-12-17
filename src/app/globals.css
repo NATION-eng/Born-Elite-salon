@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Born Elite Core Design Tokens (Navy, Gold & White — PRD Sec 2 & 15) */
+  --be-navy-950: #06101f;
+  --be-navy-900: #081629;
+  --be-navy-800: #0b1f3a;
+  --be-navy-700: #132b4c;
+  --be-gold-400: #d9b65f;
+  --be-gold-500: #c8a24a;
+  --be-gold-700: #8c6a1b; /* WCAG AA >= 4.5:1 on white/ivory */
+  --be-ivory-50: #faf9f6;
+  --be-ivory-100: #f3efe6;
+  --be-white: #ffffff;
+  --be-ink: #0e1726;
+  --be-muted: #525d6e;
+  --be-border: #e4dfd5;
+  --be-radius-card: 16px;
+  --be-radius-control: 10px;
+  --be-radius-pill: 9999px;
+  --be-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-navy-950: var(--be-navy-950);
+  --color-navy-900: var(--be-navy-900);
+  --color-navy-800: var(--be-navy-800);
+  --color-navy-700: var(--be-navy-700);
+  --color-gold-400: var(--be-gold-400);
+  --color-gold-500: var(--be-gold-500);
+  --color-gold-700: var(--be-gold-700);
+  --color-ivory-50: var(--be-ivory-50);
+  --color-ivory-100: var(--be-ivory-100);
+  --color-ink: var(--be-ink);
+  --color-muted: var(--be-muted);
+  --color-hairline: var(--be-border);
+  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--be-white);
+  color: var(--be-ink);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Editorial button & card transitions (max 2-4px lift, zero glow) */
+.be-lift {
+  transition: transform 240ms var(--be-ease), background-color 240ms var(--be-ease),
+    border-color 240ms var(--be-ease), color 240ms var(--be-ease);
+}
+
+.be-lift:hover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .be-lift,
+  .be-lift:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Focus visibility for full keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--be-gold-500);
+  outline-offset: 2px;
 }
