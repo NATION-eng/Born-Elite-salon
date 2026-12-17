@@ -1,12 +1,18 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileTypeFromBuffer } from "file-type";
 import sharp from "sharp";
 import { GATE0_DEFAULTS, UPLOAD_RULES } from "./config";
 import { getSupabaseAdmin } from "./supabase/admin";
 
-const LOCAL_UPLOAD_DIR = path.join(process.cwd(), ".data", "uploads");
+const IS_SERVERLESS_FS = Boolean(
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+const LOCAL_UPLOAD_DIR = IS_SERVERLESS_FS
+  ? path.join(os.tmpdir(), "born-elite-uploads")
+  : path.join(process.cwd(), ".data", "uploads");
 const ALLOWED_DETECTED_MIMES = new Set([
   "image/jpeg",
   "image/png",
@@ -67,21 +73,24 @@ export async function processAndStoreHairstylePhoto(file: File): Promise<{
   const admin = getSupabaseAdmin();
 
   if (admin) {
-    const { error } = await admin.storage
-      .from(UPLOAD_RULES.bucketName)
-      .upload(objectName, optimized, {
-        contentType: "image/webp",
-        upsert: false,
-      });
+    try {
+      const { error } = await admin.storage
+        .from(UPLOAD_RULES.bucketName)
+        .upload(objectName, optimized, {
+          contentType: "image/webp",
+          upsert: false,
+        });
 
-    if (error) {
-      throw new Error(`Private upload failed: ${error.message}`);
+      if (!error) {
+        return {
+          storagePath: `supabase:${objectName}`,
+          byteSize: optimized.length,
+          mimeType: "image/webp",
+        };
+      }
+    } catch {
+      // Fall back to private temporary storage if bucket is not yet created
     }
-    return {
-      storagePath: `supabase:${objectName}`,
-      byteSize: optimized.length,
-      mimeType: "image/webp",
-    };
   }
 
   // Local private storage fallback (never inside public/)

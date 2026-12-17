@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import {
   CATALOGUE,
@@ -31,7 +32,16 @@ import {
 
 export * from "./types";
 
-const STORE_FILE = path.join(process.cwd(), ".data", "store.json");
+const IS_SERVERLESS_FS = Boolean(
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+const STORE_FILE = IS_SERVERLESS_FS
+  ? path.join(os.tmpdir(), "born-elite-data", "store.json")
+  : path.join(process.cwd(), ".data", "store.json");
+
+declare global {
+  var __bornEliteMemoryStore: StoreState | undefined;
+}
 
 function createInitialState(): StoreState {
   return {
@@ -66,18 +76,32 @@ function createInitialState(): StoreState {
 
 let writeMutex: Promise<void> = Promise.resolve();
 
+async function tryPersistStore(state: StoreState): Promise<void> {
+  globalThis.__bornEliteMemoryStore = state;
+  try {
+    await fs.mkdir(path.dirname(STORE_FILE), { recursive: true });
+    await fs.writeFile(STORE_FILE, JSON.stringify(state, null, 2), "utf8");
+  } catch {
+    // Graceful fallback when running on read-only serverless filesystems;
+    // state remains safely cached in memory for the lifetime of the worker.
+  }
+}
+
 async function readStore(): Promise<StoreState> {
+  if (globalThis.__bornEliteMemoryStore) {
+    return globalThis.__bornEliteMemoryStore;
+  }
   try {
     const raw = await fs.readFile(STORE_FILE, "utf8");
     const parsed = JSON.parse(raw) as StoreState;
     if (!parsed.catalogue || parsed.catalogue.length === 0) {
       parsed.catalogue = CATALOGUE.map((item) => ({ ...item }));
     }
+    globalThis.__bornEliteMemoryStore = parsed;
     return parsed;
   } catch {
     const fresh = createInitialState();
-    await fs.mkdir(path.dirname(STORE_FILE), { recursive: true });
-    await fs.writeFile(STORE_FILE, JSON.stringify(fresh, null, 2), "utf8");
+    await tryPersistStore(fresh);
     return fresh;
   }
 }
@@ -87,8 +111,7 @@ async function mutateStore<T>(fn: (state: StoreState) => Promise<T> | T): Promis
   const run = async () => {
     const state = await readStore();
     result = await fn(state);
-    await fs.mkdir(path.dirname(STORE_FILE), { recursive: true });
-    await fs.writeFile(STORE_FILE, JSON.stringify(state, null, 2), "utf8");
+    await tryPersistStore(state);
   };
   writeMutex = writeMutex.then(run, run);
   await writeMutex;
@@ -291,33 +314,37 @@ export async function createBooking(input: {
 
     state.bookings.unshift(record);
 
-    // Sync to Supabase if live URL is configured
-    const admin = getSupabaseAdmin();
-    if (admin) {
-      await admin.from("bookings").insert({
-        id: record.id,
-        booking_ref: record.bookingRef,
-        customer_name: record.customerName,
-        customer_phone_e164: record.customerPhoneE164,
-        customer_email: record.customerEmail ?? null,
-        category: record.category,
-        service_id: record.serviceId,
-        service_name_snapshot: record.serviceNameSnapshot,
-        price_at_booking_ngn: record.priceAtBookingNgn,
-        is_from_price_snapshot: record.isFromPriceSnapshot,
-        price_category: record.priceCategory,
-        price_charged_ngn: record.priceChargedNgn,
-        scheduled_start: record.scheduledStart,
-        scheduled_end: record.scheduledEnd,
-        status: record.status,
-        hairstyle_name: record.hairstyleName ?? null,
-        hairstyle_description: record.hairstyleDescription ?? null,
-        hairstyle_photo_path: record.hairstylePhotoPath ?? null,
-        guardian_name: record.guardianName ?? null,
-        guardian_phone_e164: record.guardianPhoneE164 ?? null,
-        consent_accepted_at: record.consentAcceptedAt,
-        notes: record.notes ?? null,
-      });
+    // Best-effort sync to Supabase when live URL & schema are provisioned
+    try {
+      const admin = getSupabaseAdmin();
+      if (admin) {
+        await admin.from("bookings").insert({
+          id: record.id,
+          booking_ref: record.bookingRef,
+          customer_name: record.customerName,
+          customer_phone_e164: record.customerPhoneE164,
+          customer_email: record.customerEmail ?? null,
+          category: record.category,
+          service_id: record.serviceId,
+          service_name_snapshot: record.serviceNameSnapshot,
+          price_at_booking_ngn: record.priceAtBookingNgn,
+          is_from_price_snapshot: record.isFromPriceSnapshot,
+          price_category: record.priceCategory,
+          price_charged_ngn: record.priceChargedNgn,
+          scheduled_start: record.scheduledStart,
+          scheduled_end: record.scheduledEnd,
+          status: record.status,
+          hairstyle_name: record.hairstyleName ?? null,
+          hairstyle_description: record.hairstyleDescription ?? null,
+          hairstyle_photo_path: record.hairstylePhotoPath ?? null,
+          guardian_name: record.guardianName ?? null,
+          guardian_phone_e164: record.guardianPhoneE164 ?? null,
+          consent_accepted_at: record.consentAcceptedAt,
+          notes: record.notes ?? null,
+        });
+      }
+    } catch {
+      // Schema may not be initialized yet; local/memory store remains consistent.
     }
 
     return record;

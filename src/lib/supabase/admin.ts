@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export function isSupabaseAdminConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SECRET_KEY
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim() ?? "";
+  return /^https?:\/\//i.test(url) && secretKey.length > 0;
 }
 
 let cachedAdminClient: SupabaseClient | null = null;
@@ -16,9 +16,9 @@ export function getSupabaseAdmin(): SupabaseClient | null {
   if (typeof window !== "undefined") {
     throw new Error("SECURITY: getSupabaseAdmin must never run in the browser.");
   }
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secretKey) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim() ?? "";
+  if (!/^https?:\/\//i.test(url) || !secretKey) {
     return null;
   }
   if (!cachedAdminClient) {
