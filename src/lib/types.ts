@@ -174,18 +174,32 @@ export interface LoyaltyStampEvent {
   createdAt: string;
 }
 
+export interface LoyaltyVoucher {
+  id: string;
+  code: string;
+  type: "half_price" | "free_service" | "referral_free";
+  label: string;
+  status: "active" | "redeemed";
+  issuedAt: string;
+  expiresAt: string;
+  redeemedAt?: string;
+}
+
 export interface LoyaltyAccountRecord {
   id: string;
   customerName: string;
   phoneE164: string;
+  email?: string;
   cardNumber: string;
   qrToken: string;
   round: 1 | 2;
   paidStampsInRound: number;
+  totalVerifiedVisits?: number;
   halfPriceRewardReady: boolean;
   freeServiceRewardReady: boolean;
   completedCycles: number;
   isFirstTimerPendingWelcome: boolean;
+  vouchers?: LoyaltyVoucher[];
   events: LoyaltyStampEvent[];
   createdAt: string;
 }
@@ -291,6 +305,7 @@ export interface StoreState {
     complaintFirstResponseSlaHours: number;
     complaintEscalationHours: number;
     productOrdersInApp: boolean;
+    inHouseLoyaltyQrNonce?: string;
   };
 }
 

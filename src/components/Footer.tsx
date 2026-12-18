@@ -113,6 +113,11 @@ export function Footer() {
             </h3>
             <ul className="mt-4 space-y-2.5 text-[15px] font-semibold text-white/85">
               <li>
+                <Link href="/prices" className="hover:text-gold-400">
+                  Prices &amp; menu
+                </Link>
+              </li>
+              <li>
                 <Link href="/feedback" className="hover:text-gold-400">
                   Leave feedback
                 </Link>
@@ -125,11 +130,6 @@ export function Footer() {
               <li>
                 <Link href="/privacy" className="hover:text-gold-400">
                   Privacy notice
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin" className="hover:text-gold-400">
-                  Staff portal
                 </Link>
               </li>
             </ul>
@@ -171,11 +171,19 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-sm font-semibold text-white/65 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 grid gap-4 border-t border-white/10 pt-6 text-sm font-semibold text-white/65 sm:grid-cols-3 sm:items-center">
           <p>
             © {new Date().getFullYear()} {BRAND.name}
           </p>
-          <p>{BRAND.socialHandle} | Prices in Naira (₦)</p>
+          <p className="sm:text-center">{BRAND.socialHandle} | Prices in Naira (₦)</p>
+          <div className="sm:text-right">
+            <Link
+              href="/admin"
+              className="inline-flex items-center rounded-[10px] border border-white/20 px-4 py-1.5 text-xs font-bold text-white/80 hover:border-gold-400 hover:text-gold-400 transition-colors"
+            >
+              Staff login
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

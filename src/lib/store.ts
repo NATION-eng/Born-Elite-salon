@@ -9,6 +9,11 @@ import {
   type CatalogueItem,
 } from "./catalogue";
 import { BRAND, GATE0_DEFAULTS } from "./config";
+import {
+  computeShortHmacTag,
+  getInHouseSalonQrToken,
+  verifyInHouseSalonQrToken,
+} from "./auth";
 import { getSupabaseAdmin } from "./supabase/admin";
 import {
   INITIAL_STAFF,
@@ -18,6 +23,7 @@ import {
   type DynamicTillToken,
   type FeedbackRecord,
   type LoyaltyAccountRecord,
+  type LoyaltyVoucher,
   type MembershipAccountRecord,
   type PaymentRecord,
   type ReferralRecord,
@@ -70,6 +76,7 @@ function createInitialState(): StoreState {
       complaintFirstResponseSlaHours: GATE0_DEFAULTS.complaintFirstResponseSlaHours,
       complaintEscalationHours: GATE0_DEFAULTS.complaintEscalationHours,
       productOrdersInApp: true,
+      inHouseLoyaltyQrNonce: "BE2026",
     },
   };
 }
@@ -228,6 +235,13 @@ export async function createBooking(input: {
     const start = new Date(input.scheduledStartIso);
     if (Number.isNaN(start.getTime())) {
       throw new Error("Invalid appointment date or time.");
+    }
+    const nowMs = Date.now();
+    if (start.getTime() < nowMs + 10 * 60_000) {
+      throw new Error("Pick a future date and time. Bookings cannot be made in the past.");
+    }
+    if (start.getTime() > nowMs + 90 * 86_400_000) {
+      throw new Error("Bookings can be made up to 90 days ahead.");
     }
     const end = new Date(start.getTime() + durationMins * 60_000);
 
@@ -819,6 +833,28 @@ export async function enrolClubInSalon(input: {
 // ---------------------------------------------------------------------------
 // GIFT CARDS + LOST CARD REPLACEMENT
 // ---------------------------------------------------------------------------
+function generateSignedGiftCode(): { cardNumber: string; qrToken: string } {
+  const seg1 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const seg2 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const seg3 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const base = `BEG-${seg1}-${seg2}-${seg3}`;
+  const check = computeShortHmacTag(`GIFT:${base}`, 4);
+  const qrEntropy = crypto.randomBytes(8).toString("hex").toUpperCase();
+  const qrSig = computeShortHmacTag(`GIFTQR:${qrEntropy}`, 8);
+  return {
+    cardNumber: `${base}-${check}`,
+    qrToken: `BEGQR-${qrEntropy}-${qrSig}`,
+  };
+}
+
+function generateSignedVoucherCode(prefix = "BER"): string {
+  const seg1 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const seg2 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const base = `${prefix}-${seg1}-${seg2}`;
+  const check = computeShortHmacTag(`VOUCHER:${base}`, 4);
+  return `${base}-${check}`;
+}
+
 export async function initiateGiftCardPurchase(input: {
   amountNgn: number;
   serviceId?: string;
@@ -851,10 +887,11 @@ export async function initiateGiftCardPurchase(input: {
     const expires = new Date(now);
     expires.setDate(expires.getDate() + state.settings.giftCardValidityDays);
 
+    const signedGift = generateSignedGiftCode();
     const card: CardRecord = {
       id: crypto.randomUUID(),
-      cardNumber: generateOpaqueRef("BE-GFT"),
-      qrToken: `BEG-${crypto.randomBytes(8).toString("hex").toUpperCase()}`,
+      cardNumber: signedGift.cardNumber,
+      qrToken: signedGift.qrToken,
       cardType: "gift",
       status: isInSalon ? "active" : "issued_pending",
       ownerName: input.holderName.trim() || input.buyerName.trim(),
@@ -926,7 +963,19 @@ export async function redeemGiftCardAtomic(input: {
     );
 
     if (!card) {
-      return { ok: false, error: "Gift card not found." };
+      return { ok: false, error: "Invalid or forged gift card code." };
+    }
+    if (query.startsWith("BEGQR-")) {
+      const parts = query.split("-");
+      if (parts.length !== 3 || computeShortHmacTag(`GIFTQR:${parts[1]}`, 8) !== parts[2]) {
+        return { ok: false, error: "Gift card QR signature check failed." };
+      }
+    } else if (query.startsWith("BEG-") && query.split("-").length === 5) {
+      const parts = query.split("-");
+      const base = parts.slice(0, 4).join("-");
+      if (computeShortHmacTag(`GIFT:${base}`, 4) !== parts[4]) {
+        return { ok: false, error: "Gift card code check digit is invalid." };
+      }
     }
     if (card.status === "replaced") {
       return {
@@ -1054,18 +1103,158 @@ export async function issueDynamicTillToken(input: {
   });
 }
 
+function extractQrToken(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.includes("qr=")) {
+    try {
+      const parsed = new URL(trimmed.startsWith("http") ? trimmed : `https://x.local/${trimmed}`);
+      const q = parsed.searchParams.get("qr");
+      if (q) return q.trim().toUpperCase();
+    } catch {
+      const m = trimmed.match(/qr=([^&\s]+)/i);
+      if (m?.[1]) return decodeURIComponent(m[1]).trim().toUpperCase();
+    }
+  }
+  return trimmed.toUpperCase();
+}
+
+export async function getActiveInHouseLoyaltyQrToken(): Promise<string> {
+  const state = await readStore();
+  return getInHouseSalonQrToken(state.settings.inHouseLoyaltyQrNonce ?? "BE2026");
+}
+
+export async function rotateInHouseLoyaltyQrNonce(input: {
+  actorId: string;
+  actorName: string;
+}): Promise<{ nonce: string; qrToken: string }> {
+  return mutateStore((state) => {
+    const nonce = crypto.randomBytes(3).toString("hex").toUpperCase();
+    state.settings.inHouseLoyaltyQrNonce = nonce;
+    const qrToken = getInHouseSalonQrToken(nonce);
+    appendAudit(
+      state,
+      input.actorId,
+      input.actorName,
+      "loyalty.inhouse_qr_rotated",
+      "site_settings",
+      "inhouse_qr",
+      `New in-house QR issued`
+    );
+    return { nonce, qrToken };
+  });
+}
+
+function validateScannedLoyaltyQrInState(
+  state: StoreState,
+  rawQr: string
+):
+  | { valid: true; kind: "inhouse"; token: string; serviceName: string; staffName: string }
+  | { valid: true; kind: "till_token"; token: string; serviceName: string; staffName: string; tillRef: DynamicTillToken }
+  | { valid: false; error: string } {
+  const candidate = extractQrToken(rawQr);
+  if (!candidate) {
+    return { valid: false, error: "Scan the Born Elite in-house QR code." };
+  }
+
+  const activeNonce = state.settings.inHouseLoyaltyQrNonce ?? "BE2026";
+  if (candidate.startsWith("BELQ-") && verifyInHouseSalonQrToken(candidate, activeNonce)) {
+    return {
+      valid: true,
+      kind: "inhouse",
+      token: candidate,
+      serviceName: "Paid Salon Visit",
+      staffName: "In-House QR Check-In",
+    };
+  }
+
+  if (candidate.startsWith("BELT-")) {
+    const till = state.tillTokens.find((t) => t.token.toUpperCase() === candidate);
+    if (!till) {
+      return { valid: false, error: "Unrecognized till token." };
+    }
+    if (till.consumedAt) {
+      return { valid: false, error: "This single-use till token was already used." };
+    }
+    if (new Date(till.expiresAt).getTime() < Date.now()) {
+      return { valid: false, error: "This till token expired. Scan the salon QR or ask reception." };
+    }
+    return {
+      valid: true,
+      kind: "till_token",
+      token: candidate,
+      serviceName: till.serviceName,
+      staffName: till.issuedByStaffName,
+      tillRef: till,
+    };
+  }
+
+  return {
+    valid: false,
+    error: "Only the official Born Elite in-house QR code is accepted here.",
+  };
+}
+
+export async function verifyInHouseLoyaltyQr(rawQr: string): Promise<{
+  valid: boolean;
+  kind?: "inhouse" | "till_token";
+  token?: string;
+  error?: string;
+}> {
+  const state = await readStore();
+  if (!state.settings.electronicLoyaltyEnabled) {
+    return { valid: false, error: "QR loyalty check-in is currently paused by management." };
+  }
+  const check = validateScannedLoyaltyQrInState(state, rawQr);
+  if (!check.valid) return { valid: false, error: check.error };
+  return { valid: true, kind: check.kind, token: check.token };
+}
+
+export async function checkLoyaltyVisitorStatus(phone: string): Promise<{
+  isClubMember: boolean;
+  isNewcomer: boolean;
+  account: LoyaltyAccountRecord | null;
+}> {
+  const state = await readStore();
+  const phoneE164 = normalizeNgPhone(phone);
+  const isClubMember = state.memberships.some(
+    (m) =>
+      m.status === "active" &&
+      (m.phoneE164 === phoneE164 ||
+        m.members.some((mem) => mem.phoneE164 === phoneE164))
+  );
+  const account = state.loyaltyAccounts.find((a) => a.phoneE164 === phoneE164) ?? null;
+  return {
+    isClubMember,
+    isNewcomer: !account,
+    account,
+  };
+}
+
 function applyStampToAccount(
   account: LoyaltyAccountRecord,
   serviceName: string,
   staffName: string
-): { rewardUnlocked?: "half_price" | "free_service" } {
+): {
+  rewardUnlocked?: "half_price" | "free_service";
+  voucher?: LoyaltyVoucher;
+} {
   let rewardUnlocked: "half_price" | "free_service" | undefined;
+  let voucher: LoyaltyVoucher | undefined;
+  if (!account.vouchers) account.vouchers = [];
+  account.totalVerifiedVisits = (account.totalVerifiedVisits ?? 0) + 1;
 
   if (account.halfPriceRewardReady) {
     // 5th visit of Round 1 = half-price reward redeemed (does NOT earn stamp)
     account.halfPriceRewardReady = false;
     account.round = 2;
     account.paidStampsInRound = 0;
+    const activeHalf = account.vouchers.find(
+      (v) => v.type === "half_price" && v.status === "active"
+    );
+    if (activeHalf) {
+      activeHalf.status = "redeemed";
+      activeHalf.redeemedAt = new Date().toISOString();
+    }
     account.events.unshift({
       id: crypto.randomUUID(),
       delta: -1,
@@ -1083,6 +1272,13 @@ function applyStampToAccount(
     account.round = 1;
     account.paidStampsInRound = 0;
     account.completedCycles += 1;
+    const activeFree = account.vouchers.find(
+      (v) => v.type === "free_service" && v.status === "active"
+    );
+    if (activeFree) {
+      activeFree.status = "redeemed";
+      activeFree.redeemedAt = new Date().toISOString();
+    }
     account.events.unshift({
       id: crypto.randomUUID(),
       delta: -1,
@@ -1106,16 +1302,217 @@ function applyStampToAccount(
   });
 
   if (account.paidStampsInRound >= 4) {
+    const now = new Date();
+    const exp = new Date(now);
+    exp.setDate(exp.getDate() + 90);
+
     if (account.round === 1) {
       account.halfPriceRewardReady = true;
       rewardUnlocked = "half_price";
+      voucher = {
+        id: crypto.randomUUID(),
+        code: generateSignedVoucherCode("BEVH"),
+        type: "half_price",
+        label: "50% Off 5th Visit (Round 1 Reward)",
+        status: "active",
+        issuedAt: now.toISOString(),
+        expiresAt: exp.toISOString(),
+      };
+      account.vouchers.unshift(voucher);
     } else {
       account.freeServiceRewardReady = true;
       rewardUnlocked = "free_service";
+      voucher = {
+        id: crypto.randomUUID(),
+        code: generateSignedVoucherCode("BEVF"),
+        type: "free_service",
+        label: "Free Qualifying Service (Round 2 Reward)",
+        status: "active",
+        issuedAt: now.toISOString(),
+        expiresAt: exp.toISOString(),
+      };
+      account.vouchers.unshift(voucher);
     }
   }
 
-  return { rewardUnlocked };
+  return { rewardUnlocked, voucher };
+}
+
+export async function checkInWithInHouseQr(input: {
+  qrCode: string;
+  phone: string;
+  customerName?: string;
+  email?: string;
+  serviceName?: string;
+}): Promise<{
+  account: LoyaltyAccountRecord;
+  isFirstVisit: boolean;
+  rewardUnlocked?: "half_price" | "free_service";
+  voucher?: LoyaltyVoucher;
+}> {
+  return mutateStore((state) => {
+    if (!state.settings.electronicLoyaltyEnabled) {
+      throw new Error("QR loyalty check-in is currently paused by management.");
+    }
+    const check = validateScannedLoyaltyQrInState(state, input.qrCode);
+    if (!check.valid) {
+      throw new Error(check.error);
+    }
+
+    const phoneE164 = normalizeNgPhone(input.phone);
+    const isClubMember = state.memberships.some(
+      (m) =>
+        m.status === "active" &&
+        (m.phoneE164 === phoneE164 ||
+          m.members.some((mem) => mem.phoneE164 === phoneE164))
+    );
+    if (isClubMember) {
+      throw new Error(
+        "Active Club Members already receive member pricing and do not collect walk-in loyalty stamps."
+      );
+    }
+
+    let account = state.loyaltyAccounts.find((a) => a.phoneE164 === phoneE164);
+    const isFirstVisit = !account;
+
+    if (!account) {
+      const cleanName = (input.customerName ?? "").trim();
+      if (cleanName.length < 2) {
+        throw new Error("NEWCOMER_FORM_REQUIRED");
+      }
+      const cardNumber = generateOpaqueRef("BE-LOY");
+      const qrToken = `BEL-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+      account = {
+        id: crypto.randomUUID(),
+        customerName: cleanName,
+        phoneE164,
+        email: input.email?.trim().toLowerCase() || undefined,
+        cardNumber,
+        qrToken,
+        round: 1,
+        paidStampsInRound: 0,
+        totalVerifiedVisits: 0,
+        halfPriceRewardReady: false,
+        freeServiceRewardReady: false,
+        completedCycles: 0,
+        isFirstTimerPendingWelcome: true,
+        vouchers: [],
+        events: [],
+        createdAt: new Date().toISOString(),
+      };
+      state.loyaltyAccounts.unshift(account);
+      state.cards.unshift({
+        id: crypto.randomUUID(),
+        cardNumber,
+        qrToken,
+        cardType: "loyalty",
+        status: "active",
+        ownerName: account.customerName,
+        ownerPhoneE164: phoneE164,
+        ownerEmail: account.email,
+        issuedAt: new Date().toISOString(),
+        activatedAt: new Date().toISOString(),
+      });
+    } else {
+      // Guard accidental double-tap within 15 seconds for static desk QR
+      const latestEvent = account.events[0];
+      if (
+        check.kind === "inhouse" &&
+        latestEvent &&
+        Date.now() - new Date(latestEvent.createdAt).getTime() < 15_000
+      ) {
+        throw new Error("Visit just recorded. Wait a moment before scanning again.");
+      }
+      if (input.email?.trim() && !account.email) {
+        account.email = input.email.trim().toLowerCase();
+      }
+    }
+
+    const svcName = input.serviceName?.trim() || check.serviceName;
+    const { rewardUnlocked, voucher } = applyStampToAccount(
+      account,
+      svcName,
+      check.staffName
+    );
+
+    if (check.kind === "till_token") {
+      check.tillRef.consumedAt = new Date().toISOString();
+      check.tillRef.consumedByPhone = phoneE164;
+    }
+
+    appendAudit(
+      state,
+      "customer-qr",
+      account.customerName,
+      "loyalty.inhouse_qr_checkin",
+      "loyalty_account",
+      account.id,
+      `${check.kind}: ${svcName}`
+    );
+
+    return { account, isFirstVisit, rewardUnlocked, voucher };
+  });
+}
+
+export async function redeemLoyaltyVoucherAtomic(input: {
+  code: string;
+  staffId: string;
+  staffName: string;
+}): Promise<{ ok: boolean; voucher?: LoyaltyVoucher; account?: LoyaltyAccountRecord; error?: string }> {
+  return mutateStore((state) => {
+    const q = input.code.trim().toUpperCase();
+    const parts = q.split("-");
+    if (parts.length !== 4) {
+      return { ok: false, error: "Invalid voucher format." };
+    }
+    const base = parts.slice(0, 3).join("-");
+    if (computeShortHmacTag(`VOUCHER:${base}`, 4) !== parts[3]) {
+      return { ok: false, error: "Voucher signature invalid." };
+    }
+
+    for (const acc of state.loyaltyAccounts) {
+      const voucher = acc.vouchers?.find((v) => v.code.toUpperCase() === q);
+      if (voucher) {
+        if (voucher.status === "redeemed") {
+          return { ok: false, voucher, account: acc, error: "Voucher already redeemed." };
+        }
+        if (new Date(voucher.expiresAt).getTime() < Date.now()) {
+          return { ok: false, voucher, account: acc, error: "Voucher has expired." };
+        }
+        voucher.status = "redeemed";
+        voucher.redeemedAt = new Date().toISOString();
+        if (voucher.type === "half_price" && acc.halfPriceRewardReady) {
+          acc.halfPriceRewardReady = false;
+          acc.round = 2;
+          acc.paidStampsInRound = 0;
+        } else if (voucher.type === "free_service" && acc.freeServiceRewardReady) {
+          acc.freeServiceRewardReady = false;
+          acc.round = 1;
+          acc.paidStampsInRound = 0;
+          acc.completedCycles += 1;
+        }
+        acc.events.unshift({
+          id: crypto.randomUUID(),
+          delta: -1,
+          eventType: voucher.type === "half_price" ? "reward_redeemed_half" : "reward_redeemed_free",
+          serviceName: voucher.label,
+          verifiedByStaffName: input.staffName,
+          createdAt: new Date().toISOString(),
+        });
+        appendAudit(
+          state,
+          input.staffId,
+          input.staffName,
+          "loyalty.voucher_redeemed",
+          "loyalty_account",
+          acc.id,
+          voucher.code
+        );
+        return { ok: true, voucher, account: acc };
+      }
+    }
+    return { ok: false, error: "Voucher not found." };
+  });
 }
 
 export async function claimDynamicTillStamp(input: {
@@ -1376,6 +1773,54 @@ export async function reviewReferral(input: {
     ref.reviewedAt = new Date().toISOString();
     ref.reviewReason = input.reason.trim();
 
+    if (input.decision === "verified") {
+      const verifiedCount = state.referrals.filter(
+        (r) =>
+          r.referrerPhoneE164 === ref.referrerPhoneE164 &&
+          r.status === "verified"
+      ).length;
+      if (verifiedCount > 0 && verifiedCount % 5 === 0) {
+        let acc = state.loyaltyAccounts.find(
+          (a) => a.phoneE164 === ref.referrerPhoneE164
+        );
+        if (!acc) {
+          const cardNumber = generateOpaqueRef("BE-LOY");
+          const qrToken = `BEL-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+          acc = {
+            id: crypto.randomUUID(),
+            customerName: ref.referrerName,
+            phoneE164: ref.referrerPhoneE164,
+            cardNumber,
+            qrToken,
+            round: 1,
+            paidStampsInRound: 0,
+            totalVerifiedVisits: 0,
+            halfPriceRewardReady: false,
+            freeServiceRewardReady: false,
+            completedCycles: 0,
+            isFirstTimerPendingWelcome: false,
+            vouchers: [],
+            events: [],
+            createdAt: new Date().toISOString(),
+          };
+          state.loyaltyAccounts.unshift(acc);
+        }
+        if (!acc.vouchers) acc.vouchers = [];
+        const now = new Date();
+        const exp = new Date(now);
+        exp.setDate(exp.getDate() + 90);
+        acc.vouchers.unshift({
+          id: crypto.randomUUID(),
+          code: generateSignedVoucherCode("BERF"),
+          type: "referral_free",
+          label: "Free Service (5 Verified Referrals Reward)",
+          status: "active",
+          issuedAt: now.toISOString(),
+          expiresAt: exp.toISOString(),
+        });
+      }
+    }
+
     appendAudit(
       state,
       input.staffId,
@@ -1611,35 +2056,56 @@ export async function lookupCustomerByQrOrQuery(query: string) {
   };
 }
 
-export async function getCustomerPortalData(phoneE164: string) {
+export async function getCustomerPortalData(identifier: {
+  phoneE164?: string;
+  email?: string;
+}) {
   const state = await readStore();
-  const normalized = normalizeNgPhone(phoneE164);
+  const normalizedPhone = identifier.phoneE164
+    ? normalizeNgPhone(identifier.phoneE164)
+    : "";
+  const normalizedEmail = identifier.email?.trim().toLowerCase() ?? "";
 
-  const bookings = state.bookings.filter(
-    (b) => b.customerPhoneE164 === normalized
+  const matchesCustomer = (phone?: string, email?: string) => {
+    if (normalizedPhone && phone && normalizeNgPhone(phone) === normalizedPhone) {
+      return true;
+    }
+    if (normalizedEmail && email && email.trim().toLowerCase() === normalizedEmail) {
+      return true;
+    }
+    return false;
+  };
+
+  const bookings = state.bookings.filter((b) =>
+    matchesCustomer(b.customerPhoneE164, b.customerEmail)
   );
   const memberships = state.memberships.filter(
     (m) =>
-      m.phoneE164 === normalized ||
-      m.members.some((mem) => mem.phoneE164 === normalized)
+      matchesCustomer(m.phoneE164, m.email) ||
+      m.members.some((mem) => Boolean(normalizedPhone && mem.phoneE164 === normalizedPhone))
   );
   const cards = state.cards.filter(
     (c) =>
-      c.ownerPhoneE164 === normalized ||
+      matchesCustomer(c.ownerPhoneE164, c.ownerEmail) ||
       memberships.some((m) => m.id === c.membershipAccountId)
   );
-  const loyalty = state.loyaltyAccounts.find(
-    (l) => l.phoneE164 === normalized
+  const loyalty = state.loyaltyAccounts.find((l) =>
+    matchesCustomer(l.phoneE164, l.email)
   );
-  const referrals = state.referrals.filter(
-    (r) => r.referrerPhoneE164 === normalized
+  const referrals = state.referrals.filter((r) =>
+    Boolean(normalizedPhone && r.referrerPhoneE164 === normalizedPhone)
   );
-  const feedback = state.feedback.filter(
-    (f) => normalizeNgPhone(f.customerContact) === normalized
-  );
+  const feedback = state.feedback.filter((f) => {
+    const contact = f.customerContact.trim().toLowerCase();
+    return Boolean(
+      (normalizedEmail && contact === normalizedEmail) ||
+        (normalizedPhone && normalizeNgPhone(contact) === normalizedPhone)
+    );
+  });
 
   return {
-    phoneE164: normalized,
+    phoneE164: normalizedPhone || memberships[0]?.phoneE164 || loyalty?.phoneE164 || "",
+    email: normalizedEmail || memberships[0]?.email || loyalty?.email || "",
     bookings,
     memberships,
     cards,
@@ -1694,6 +2160,9 @@ export async function getAdminDashboardSnapshot(
     catalogue: state.catalogue,
     clubTiers: state.clubTiers,
     settings: state.settings,
+    inHouseQrToken: getInHouseSalonQrToken(
+      state.settings.inHouseLoyaltyQrNonce ?? "BE2026"
+    ),
     bookings: visibleBookings,
     memberships: isSpecialist ? [] : state.memberships,
     cards: isSpecialist ? [] : state.cards,

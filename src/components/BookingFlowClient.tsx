@@ -39,11 +39,22 @@ import {
   formatNaira,
 } from "@/lib/utils";
 
+interface LagosClockSnapshot {
+  today: string;
+  tomorrow: string;
+  nextWeek: string;
+  oneMonth: string;
+  twoMonths: string;
+  maxDate: string;
+  nowMins: number;
+}
+
 interface BookingFlowClientProps {
   services: CatalogueItem[];
   bookableStaff: StaffProfile[];
   initialCategory?: BookingCategory;
   initialServiceId?: string;
+  initialClock: LagosClockSnapshot;
 }
 
 const TIME_SLOTS = [
@@ -60,9 +71,12 @@ const TIME_SLOTS = [
   "19:00",
 ];
 
-function getTomorrowIsoDate(): string {
-  const d = new Date(Date.now() + 86_400_000);
-  return d.toISOString().slice(0, 10);
+function getSlotLabel(days: number): string {
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === 7) return "1 week";
+  if (days === 30) return "1 month";
+  return "2 months";
 }
 
 export function BookingFlowClient({
@@ -70,6 +84,7 @@ export function BookingFlowClient({
   bookableStaff,
   initialCategory,
   initialServiceId,
+  initialClock,
 }: BookingFlowClientProps) {
   const prefersReduced = useHydratedReducedMotion();
   const initialService = initialServiceId
@@ -88,8 +103,21 @@ export function BookingFlowClient({
   const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>([]);
   const [serviceSearch, setServiceSearch] = useState("");
   const [assignedStaffId, setAssignedStaffId] = useState<string>("");
-  const [dateStr, setDateStr] = useState<string>(getTomorrowIsoDate);
-  const [timeStr, setTimeStr] = useState<string>("11:00");
+  const lagosClock = initialClock;
+  const firstOpenToday = TIME_SLOTS.find((slot) => {
+    const [h, m] = slot.split(":").map(Number);
+    return h * 60 + m >= lagosClock.nowMins + 30;
+  });
+  const [dateStr, setDateStr] = useState<string>(
+    firstOpenToday ? lagosClock.today : lagosClock.tomorrow
+  );
+  const [timeStr, setTimeStr] = useState<string>(firstOpenToday ?? "11:00");
+
+  const isSlotPastToday = (slot: string): boolean => {
+    if (dateStr !== lagosClock.today) return false;
+    const [h, m] = slot.split(":").map(Number);
+    return h * 60 + m < lagosClock.nowMins + 30;
+  };
 
   // Customer fields
   const [customerName, setCustomerName] = useState("");
@@ -289,6 +317,11 @@ export function BookingFlowClient({
 
     if (!selectedService) {
       triggerError("Please select a service first.");
+      return;
+    }
+
+    if (!dateStr || (lagosClock && dateStr < lagosClock.today) || isSlotPastToday(timeStr)) {
+      triggerError("Choose today (upcoming time) or a future date.");
       return;
     }
 
@@ -887,16 +920,74 @@ export function BookingFlowClient({
                   <div>
                     <label className="block text-xs font-semibold text-navy-900">
                       <Calendar className="inline h-3.5 w-3.5 mr-1 text-gold-700" />
-                      Appointment Date
+                      Appointment Date (Forward Only)
                     </label>
                     <input
                       type="date"
                       required
-                      min={new Date().toISOString().slice(0, 10)}
+                      min={lagosClock?.today ?? undefined}
+                      max={lagosClock?.maxDate ?? undefined}
                       value={dateStr}
-                      onChange={(e) => setDateStr(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (lagosClock && val < lagosClock.today) {
+                          setDateStr(lagosClock.today);
+                          return;
+                        }
+                        setDateStr(val);
+                        if (lagosClock && val === lagosClock.today) {
+                          const firstOpen = TIME_SLOTS.find((s) => {
+                            const [h, m] = s.split(":").map(Number);
+                            return h * 60 + m >= lagosClock.nowMins + 30;
+                          });
+                          if (firstOpen) setTimeStr(firstOpen);
+                        }
+                      }}
                       className="mt-1.5 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm text-navy-900 focus:border-gold-500 focus:outline-none"
                     />
+                    {lagosClock && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {[
+                          { days: 0, val: lagosClock.today },
+                          { days: 1, val: lagosClock.tomorrow },
+                          { days: 7, val: lagosClock.nextWeek },
+                          { days: 30, val: lagosClock.oneMonth },
+                          { days: 60, val: lagosClock.twoMonths },
+                        ].map((quick) => {
+                          const noTodaySlots =
+                            quick.days === 0 &&
+                            !TIME_SLOTS.some((s) => {
+                              const [h, m] = s.split(":").map(Number);
+                              return h * 60 + m >= lagosClock.nowMins + 30;
+                            });
+                          return (
+                            <button
+                              key={quick.days}
+                              type="button"
+                              disabled={noTodaySlots}
+                              onClick={() => {
+                                setDateStr(quick.val);
+                                if (quick.days === 0) {
+                                  const firstOpen = TIME_SLOTS.find((s) => {
+                                    const [h, m] = s.split(":").map(Number);
+                                    return h * 60 + m >= lagosClock.nowMins + 30;
+                                  });
+                                  if (firstOpen) setTimeStr(firstOpen);
+                                }
+                              }}
+                              className={cn(
+                                "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors disabled:opacity-40",
+                                dateStr === quick.val
+                                  ? "bg-navy-900 text-gold-400"
+                                  : "bg-ivory-100 text-navy-900 hover:border-gold-500"
+                              )}
+                            >
+                              {getSlotLabel(quick.days)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -925,21 +1016,25 @@ export function BookingFlowClient({
                     Preferred Slot (West Africa Time)
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {TIME_SLOTS.map((slot) => (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => setTimeStr(slot)}
-                        className={cn(
-                          "rounded-[10px] border px-3.5 py-2 text-xs font-semibold transition-colors",
-                          timeStr === slot
-                            ? "border-navy-900 bg-navy-900 text-white"
-                            : "border-hairline bg-ivory-50 text-navy-900 hover:border-gold-500"
-                        )}
-                      >
-                        {slot}
-                      </button>
-                    ))}
+                    {TIME_SLOTS.map((slot) => {
+                      const disabledPast = isSlotPastToday(slot);
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          disabled={disabledPast}
+                          onClick={() => setTimeStr(slot)}
+                          className={cn(
+                            "rounded-[10px] border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-35 disabled:line-through",
+                            timeStr === slot && !disabledPast
+                              ? "border-navy-900 bg-navy-900 text-white"
+                              : "border-hairline bg-ivory-50 text-navy-900 hover:border-gold-500"
+                          )}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </section>

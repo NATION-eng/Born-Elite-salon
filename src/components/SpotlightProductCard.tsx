@@ -29,7 +29,7 @@ export function SpotlightProductCard({ item }: { item: CatalogueItem }) {
           className="object-cover"
         />
         <Link
-          href="/#services"
+          href="/prices"
           className="absolute left-2.5 top-2.5 rounded-full bg-navy-900/95 px-3 py-1 text-xs font-bold uppercase tracking-wider text-gold-400 hover:bg-navy-900"
         >
           Product

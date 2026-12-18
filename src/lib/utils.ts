@@ -84,3 +84,37 @@ export function formatLagosDateTime(dateInput: string | Date): string {
 export function buildWhatsAppUrl(message: string): string {
   return `https://wa.me/${BRAND.whatsappNumber}?text=${encodeURIComponent(message)}`;
 }
+
+export function buildCustomerWhatsAppUrl(phoneE164: string, message: string): string {
+  const digits = phoneE164.replace(/\D/g, "");
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+/** Returns YYYY-MM-DD in real-life Africa/Lagos time (+ offset days). */
+export function getLagosIsoDate(offsetDays = 0): string {
+  const base = new Date(Date.now() + offsetDays * 86_400_000);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: BRAND.timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(base);
+  const y = parts.find((p) => p.type === "year")?.value ?? "2026";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  const d = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${y}-${m}-${d}`;
+}
+
+/** Returns current HH:mm in Africa/Lagos time. */
+export function getLagosCurrentHourMin(): { hour: number; minute: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: BRAND.timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  return {
+    hour: Number(parts.find((p) => p.type === "hour")?.value ?? "0"),
+    minute: Number(parts.find((p) => p.type === "minute")?.value ?? "0"),
+  };
+}

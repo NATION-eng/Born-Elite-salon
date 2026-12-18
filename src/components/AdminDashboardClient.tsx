@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -11,12 +11,12 @@ import {
   Image as ImageIcon,
   Loader2,
   LogOut,
+  MessageCircle,
   QrCode,
   RefreshCw,
   Search,
   Settings,
   ShieldAlert,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { MemberCardMark } from "./BrandMarks";
@@ -37,7 +37,13 @@ import {
   type ReferralRecord,
   type StaffProfile,
 } from "@/lib/types";
-import { cn, formatLagosDate, formatLagosDateTime, formatNaira } from "@/lib/utils";
+import {
+  buildCustomerWhatsAppUrl,
+  cn,
+  formatLagosDate,
+  formatLagosDateTime,
+  formatNaira,
+} from "@/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import { AdminSkeleton } from "./AdminSkeleton";
 import { CountUpNumber } from "./motion/GlassPrimitives";
@@ -67,6 +73,7 @@ interface DashboardPayload {
     complaintFirstResponseSlaHours: number;
     complaintEscalationHours: number;
   };
+  inHouseQrToken?: string;
   bookings: AdminBooking[];
   memberships: MembershipAccountRecord[];
   cards: CardRecord[];
@@ -108,10 +115,8 @@ export function AdminDashboardClient() {
   const [fetchedAtMs, setFetchedAtMs] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<TabKey>("bookings");
 
-  // Auth login state
-  const [loginStaffId, setLoginStaffId] = useState(INITIAL_STAFF[0].id);
-  const [passcode, setPasscode] = useState("");
-  const [mfaCode, setMfaCode] = useState("");
+  // Auth login state (encrypted password only)
+  const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
 
@@ -131,6 +136,13 @@ export function AdminDashboardClient() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [giftRedeemCode, setGiftRedeemCode] = useState("");
   const [giftRedeemMsg, setGiftRedeemMsg] = useState("");
+  const [voucherRedeemCode, setVoucherRedeemCode] = useState("");
+  const [voucherRedeemMsg, setVoucherRedeemMsg] = useState("");
+  const siteOrigin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => ""
+  );
   const [tillServiceName, setTillServiceName] = useState("Basic Cut (simple trim/haircut)");
   const [issuedTillToken, setIssuedTillToken] = useState<DynamicTillToken | null>(null);
 
@@ -296,11 +308,7 @@ export function AdminDashboardClient() {
       const res = await fetch("/api/auth/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          staffId: loginStaffId,
-          passcode,
-          mfaCode,
-        }),
+        body: JSON.stringify({ password }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
@@ -476,6 +484,58 @@ export function AdminDashboardClient() {
       } else {
         setGiftRedeemMsg(json.error ?? "Redemption rejected.");
         showToast(json.error ?? "Redemption rejected.", "error");
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleVoucherRedeem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVoucherRedeemMsg("");
+    setBusyKey("voucher_redeem");
+    try {
+      const res = await fetch("/api/loyalty", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "redeem_voucher",
+          voucherCode: voucherRedeemCode,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        voucher?: { code: string; label: string };
+      };
+      if (res.ok && json.ok && json.voucher) {
+        setVoucherRedeemMsg(`Redeemed ${json.voucher.code} (${json.voucher.label}).`);
+        setVoucherRedeemCode("");
+        showToast(`Loyalty voucher ${json.voucher.code} redeemed.`);
+        fetchDashboard();
+      } else {
+        setVoucherRedeemMsg(json.error ?? "Voucher rejected.");
+        showToast(json.error ?? "Voucher rejected.", "error");
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleRotateInHouseQr = async () => {
+    setBusyKey("rotate_inhouse_qr");
+    try {
+      const res = await fetch("/api/loyalty", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "rotate_inhouse_qr" }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (res.ok && json.ok) {
+        showToast("Rotated secluded in-house QR. Print the updated code.");
+        fetchDashboard();
+      } else {
+        showToast(json.error ?? "Could not rotate QR.", "error");
       }
     } finally {
       setBusyKey(null);
@@ -711,93 +771,56 @@ export function AdminDashboardClient() {
   }
 
   if (!data) {
-    const selectedProfile = INITIAL_STAFF.find((s) => s.id === loginStaffId);
-    const needsMfa =
-      selectedProfile?.role === "owner_admin" ||
-      selectedProfile?.role === "front_desk";
-
     return (
-      <div className="min-h-screen bg-ivory-50 py-14 px-4">
-        <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-white p-6 sm:p-8 shadow-sm">
-          <div className="mb-5">
+      <div className="min-h-screen bg-ivory-50 py-16 px-4 flex items-center justify-center">
+        <div className="w-full max-w-sm rounded-2xl border border-hairline bg-white p-7 shadow-sm space-y-5">
+          <div className="flex justify-center">
             <BrandLogo variant="on-light" size="md" />
           </div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold-700">
-            <ShieldCheck className="h-4 w-4" />
-            Role-Based Staff &amp; Admin Access
-          </div>
-          <h1 className="mt-2 font-serif text-2xl font-semibold text-navy-900">
-            Born Elite Staff Portal
+          <h1 className="text-center font-serif text-2xl font-extrabold text-navy-900">
+            Staff sign in
           </h1>
-          <p className="mt-2 text-xs text-muted leading-relaxed">
-            Each role sees only what it needs (Owner/Admin, Front Desk, Barber, Stylist, Spa/Nails/Lashes, Tattoo). MFA is enforced on Owner/Admin and Front Desk accounts.
-          </p>
 
-          <div className="mt-4 rounded-[10px] bg-ivory-50 border border-hairline p-3 text-[11px] text-navy-800 space-y-1">
-            <p className="font-semibold">Staging Demo Credentials (for RBAC audit testing):</p>
-            <p>Passcode: <code className="font-mono font-bold">ELITE2026</code> · MFA (Owner/Front Desk): <code className="font-mono font-bold">123456</code></p>
-          </div>
-
-          <form onSubmit={handleLogin} className="mt-5 space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-navy-900">
-                Select Staff Role / Account
-              </label>
-              <select
-                value={loginStaffId}
-                onChange={(e) => setLoginStaffId(e.target.value)}
-                className="mt-1 w-full rounded-[10px] border border-hairline bg-white px-3 py-2.5 text-sm"
+              <label
+                htmlFor="admin-password"
+                className="block text-sm font-bold text-navy-900"
               >
-                {INITIAL_STAFF.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.roleLabel})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-navy-900">
-                Staff Passcode *
+                Password
               </label>
               <input
+                id="admin-password"
                 type="password"
                 required
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="ELITE2026"
-                className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="mt-1.5 w-full rounded-[10px] border border-hairline bg-white px-4 py-3 text-base font-medium focus:border-gold-500 focus:outline-none"
               />
             </div>
 
-            {needsMfa && (
-              <div>
-                <label className="block text-xs font-semibold text-navy-900">
-                  MFA 6-Digit Code (Mandatory for {selectedProfile?.roleLabel}) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="123456"
-                  className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm font-mono"
-                />
-              </div>
-            )}
-
             {loginError && (
-              <div className="rounded-[10px] bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+              <motion.div
+                key={loginError}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, x: [...SHAKE_KEYFRAMES] }}
+                transition={{ duration: 0.36, ease: EASE_CALM }}
+                role="alert"
+                className="rounded-[10px] bg-red-50 border border-red-200 p-3 text-sm font-semibold text-red-700"
+              >
                 {loginError}
-              </div>
+              </motion.div>
             )}
 
             <button
               type="submit"
               disabled={signingIn}
-              className="w-full rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-base font-extrabold text-white be-lift hover:bg-navy-800 disabled:opacity-50"
             >
-              {signingIn ? "Signing In..." : "Sign In to Staff Portal"}
+              {signingIn && <Loader2 className="h-4 w-4 animate-spin" />}
+              {signingIn ? "Signing in..." : "Sign in"}
             </button>
           </form>
         </div>
@@ -1151,10 +1174,89 @@ export function AdminDashboardClient() {
                   </p>
                 )}
               </form>
+
+              {/* Redeem Signed Loyalty Reward Voucher */}
+              <form
+                onSubmit={handleVoucherRedeem}
+                className="rounded-2xl border border-hairline bg-white p-6 space-y-3"
+              >
+                <h3 className="font-serif text-lg font-semibold text-navy-900">
+                  Redeem Loyalty Reward Voucher
+                </h3>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={voucherRedeemCode}
+                    onChange={(e) => setVoucherRedeemCode(e.target.value)}
+                    placeholder="BEVH-..., BEVF-..., or BERF-..."
+                    className="flex-1 min-w-0 rounded-[10px] border border-hairline px-3.5 py-2 text-sm font-mono uppercase"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyKey === "voucher_redeem"}
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-navy-900 px-4 py-2 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-50"
+                  >
+                    {busyKey === "voucher_redeem" && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Redeem
+                  </button>
+                </div>
+                {voucherRedeemMsg && (
+                  <p className="text-xs font-semibold text-navy-900">
+                    {voucherRedeemMsg}
+                  </p>
+                )}
+              </form>
             </div>
 
-            {/* Right: Issue Dynamic Till QR Token + Direct Staff Stamp/Reversal */}
+            {/* Right: Secluded In-House Salon Check-In QR + Dynamic Till Token + Direct Stamp */}
             <div className="lg:col-span-6 space-y-6">
+              {data.inHouseQrToken && (
+                <div className="rounded-2xl border border-gold-500/45 bg-white p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-widest text-gold-700">
+                        In-House Check-In QR (Keep Secluded Behind Desk)
+                      </p>
+                      <h3 className="mt-1 font-serif text-lg font-semibold text-navy-900">
+                        Official Salon Loyalty QR
+                      </h3>
+                    </div>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        disabled={busyKey === "rotate_inhouse_qr"}
+                        onClick={handleRotateInHouseQr}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-3.5 py-1.5 text-xs font-semibold text-navy-900 hover:border-gold-500 disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Rotate QR
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-[10px] bg-ivory-50 border border-hairline p-4">
+                    <QrCodeDisplay
+                      value={
+                        siteOrigin
+                          ? `${siteOrigin}/loyalty?qr=${data.inHouseQrToken}`
+                          : data.inHouseQrToken
+                      }
+                      size={124}
+                    />
+                    <div className="space-y-1.5 text-xs min-w-0">
+                      <p className="font-mono font-bold text-navy-900 break-all">
+                        {data.inHouseQrToken}
+                      </p>
+                      <p className="text-muted">
+                        Print or keep this QR behind reception. Clients scan it after barbing or hair service via <code className="font-mono">/loyalty</code>.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-2xl border border-hairline bg-white p-6 space-y-4">
                 <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
                   <QrCode className="h-4 w-4" />
@@ -1257,6 +1359,65 @@ export function AdminDashboardClient() {
                 </div>
                 {stampStatusMsg && (
                   <p className="text-xs font-medium text-navy-900">{stampStatusMsg}</p>
+                )}
+              </div>
+
+              {/* Captured Walk-In Loyalty Visitors & Vouchers */}
+              <div className="rounded-2xl border border-hairline bg-white p-6 space-y-3">
+                <h3 className="font-serif text-lg font-semibold text-navy-900">
+                  Walk-In Loyalty Clients ({data.loyaltyAccounts.length})
+                </h3>
+                {data.loyaltyAccounts.length === 0 ? (
+                  <p className="text-xs text-muted">
+                    No walk-in check-ins recorded yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                    {data.loyaltyAccounts.map((acc) => {
+                      const activeVouchers =
+                        acc.vouchers?.filter((v) => v.status === "active") ?? [];
+                      return (
+                        <div
+                          key={acc.id}
+                          className="rounded-[10px] border border-hairline p-3 text-xs space-y-1.5"
+                        >
+                          <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                            <span className="text-navy-900">
+                              {acc.customerName} ({acc.phoneE164})
+                            </span>
+                            <span className="text-gold-700 font-bold">
+                              Round {acc.round} · {acc.paidStampsInRound}/4 stamps
+                            </span>
+                          </div>
+                          {acc.email && (
+                            <p className="text-muted">Email: {acc.email}</p>
+                          )}
+                          {activeVouchers.map((v) => (
+                            <div
+                              key={v.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ivory-50 border border-gold-500/40 px-2.5 py-1.5"
+                            >
+                              <span className="font-mono font-bold text-navy-900">
+                                {v.code} · {v.label}
+                              </span>
+                              <a
+                                href={buildCustomerWhatsAppUrl(
+                                  acc.phoneE164,
+                                  `Hello ${acc.customerName}, you completed your visits at Born Elite! Your voucher code is ${v.code} (${v.label}). Show this at reception on your next visit.`
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-full bg-navy-900 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-navy-800"
+                              >
+                                <MessageCircle className="h-3 w-3 text-gold-400" />
+                                WhatsApp Voucher
+                              </a>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>

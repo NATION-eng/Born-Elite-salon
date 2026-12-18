@@ -22,7 +22,7 @@ import { DURATION, EASE_CALM, EASE_GLASS } from "@/lib/motion";
 import { buildWhatsAppUrl, cn, formatNaira } from "@/lib/utils";
 
 const NAV_LINKS = [
-  { href: "/#services", label: "Prices" },
+  { href: "/prices", label: "Prices" },
   { href: "/book", label: "Book" },
   { href: "/club", label: "Club" },
   { href: "/loyalty", label: "Loyalty" },
@@ -100,8 +100,7 @@ export function Navbar() {
             className="hidden lg:flex items-center gap-7 text-[15px] font-bold text-white/95"
           >
             {NAV_LINKS.map((link) => {
-              const active =
-                link.href !== "/#services" && pathname.startsWith(link.href);
+              const active = pathname.startsWith(link.href);
               return (
                 <Link
                   key={link.href}

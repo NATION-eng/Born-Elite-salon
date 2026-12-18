@@ -1,17 +1,26 @@
 import React from "react";
 import { LoyaltyClient } from "@/components/LoyaltyClient";
-import { getPublicBootstrap } from "@/lib/store";
+import { getPublicBootstrap, verifyInHouseLoyaltyQr } from "@/lib/store";
+import { getLagosIsoDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Loyalty & Referrals",
   description:
-    "Walk-in loyalty rewards (4 visits -> half price, 4 more -> free service) and 5-friend referral tracking.",
+    "Scan the in-house Born Elite QR after your visit to track stamps, unlock 5th visit rewards, and refer friends.",
 };
 
-export default async function LoyaltyPage() {
+export default async function LoyaltyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ qr?: string }>;
+}) {
+  const params = await searchParams;
   const { settings } = await getPublicBootstrap();
+  const initialQrCheck = params.qr?.trim()
+    ? await verifyInHouseLoyaltyQr(params.qr)
+    : null;
 
   return (
     <div className="bg-ivory-50 min-h-screen py-12">
@@ -21,12 +30,22 @@ export default async function LoyaltyPage() {
             Loyalty &amp; Referrals
           </h1>
           <p className="mt-2 text-lg font-medium text-muted">
-            For walk-in clients. 5th visit is half price. Refer 5 friends for a free service.
+            Walk-in rewards and 5-friend referrals. Scan the in-house salon QR after your visit.
           </p>
         </div>
 
         <LoyaltyClient
           electronicLoyaltyEnabled={settings.electronicLoyaltyEnabled}
+          defaultDate={getLagosIsoDate(0)}
+          initialQr={params.qr}
+          initialVerifiedToken={
+            initialQrCheck?.valid ? initialQrCheck.token : undefined
+          }
+          initialQrError={
+            initialQrCheck && !initialQrCheck.valid
+              ? initialQrCheck.error
+              : undefined
+          }
         />
       </div>
     </div>

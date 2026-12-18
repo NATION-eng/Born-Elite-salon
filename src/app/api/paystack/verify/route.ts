@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sendGiftCardEmail } from "@/lib/email";
 import { getPaystackMode, verifyPaystackTransaction } from "@/lib/paystack";
 import {
   completeVerifiedPayment,
   markPaymentFailedOrAbandoned,
 } from "@/lib/store";
+import { formatLagosDate, formatNaira } from "@/lib/utils";
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,6 +60,22 @@ export async function POST(request: NextRequest) {
       if (!result.ok) {
         return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
       }
+      if (
+        !result.alreadyProcessed &&
+        result.card?.cardType === "gift" &&
+        result.card.ownerEmail
+      ) {
+        await sendGiftCardEmail({
+          to: result.card.ownerEmail,
+          holderName: result.card.holderName ?? result.card.ownerName,
+          cardNumber: result.card.cardNumber,
+          valueLabel: formatNaira(result.card.valueNgn ?? 0),
+          serviceName: result.card.serviceName,
+          expiresLabel: result.card.expiresAt
+            ? formatLagosDate(result.card.expiresAt)
+            : undefined,
+        });
+      }
       return NextResponse.json({
         ok: true,
         mode,
@@ -93,6 +111,23 @@ export async function POST(request: NextRequest) {
 
     if (!result.ok) {
       return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+
+    if (
+      !result.alreadyProcessed &&
+      result.card?.cardType === "gift" &&
+      result.card.ownerEmail
+    ) {
+      await sendGiftCardEmail({
+        to: result.card.ownerEmail,
+        holderName: result.card.holderName ?? result.card.ownerName,
+        cardNumber: result.card.cardNumber,
+        valueLabel: formatNaira(result.card.valueNgn ?? 0),
+        serviceName: result.card.serviceName,
+        expiresLabel: result.card.expiresAt
+          ? formatLagosDate(result.card.expiresAt)
+          : undefined,
+      });
     }
 
     return NextResponse.json({

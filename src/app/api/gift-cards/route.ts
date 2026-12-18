@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getStaffSession } from "@/lib/auth";
+import { sendGiftCardEmail } from "@/lib/email";
 import { initializePaystackTransaction } from "@/lib/paystack";
 import {
   initiateGiftCardPurchase,
   redeemGiftCardAtomic,
 } from "@/lib/store";
-import { isValidNgPhone } from "@/lib/utils";
+import { formatLagosDate, formatNaira, isValidNgPhone } from "@/lib/utils";
 
 const GiftPurchaseSchema = z.object({
   amountNgn: z.number().min(1000).default(20000),
@@ -76,6 +77,17 @@ export async function POST(request: NextRequest) {
         authorizationUrl: paystack.authorizationUrl,
         card,
         payment,
+      });
+    }
+
+    if (card.ownerEmail && card.status === "active") {
+      await sendGiftCardEmail({
+        to: card.ownerEmail,
+        holderName: card.holderName ?? card.ownerName,
+        cardNumber: card.cardNumber,
+        valueLabel: formatNaira(card.valueNgn ?? 0),
+        serviceName: card.serviceName,
+        expiresLabel: card.expiresAt ? formatLagosDate(card.expiresAt) : undefined,
       });
     }
 

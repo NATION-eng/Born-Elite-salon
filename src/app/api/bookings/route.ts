@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { sendBookingConfirmationEmail } from "@/lib/email";
 import { createBooking, lookupSingleBookingReadOnly } from "@/lib/store";
-import { isValidNgPhone } from "@/lib/utils";
+import { formatLagosDateTime, isValidNgPhone } from "@/lib/utils";
 
 const BookingSchema = z.object({
   customerName: z.string().min(2, "Please enter your full name."),
@@ -56,6 +57,16 @@ export async function POST(request: NextRequest) {
       guardianPhone: d.guardianPhone,
       notes: d.notes,
     });
+
+    if (booking.customerEmail) {
+      await sendBookingConfirmationEmail({
+        to: booking.customerEmail,
+        customerName: booking.customerName,
+        bookingRef: booking.bookingRef,
+        serviceName: booking.serviceNameSnapshot,
+        scheduledLabel: formatLagosDateTime(booking.scheduledStart),
+      });
+    }
 
     return NextResponse.json({ ok: true, booking }, { status: 201 });
   } catch (err) {

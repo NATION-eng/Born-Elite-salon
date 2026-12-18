@@ -26,6 +26,7 @@ import { formatLagosDate, formatLagosDateTime, formatNaira } from "@/lib/utils";
 
 interface CustomerPortalPayload {
   authenticated: boolean;
+  email?: string;
   phoneE164?: string;
   bookings?: BookingRecord[];
   memberships?: MembershipAccountRecord[];
@@ -39,10 +40,11 @@ export default function CustomerAccountPage() {
   const [loading, setLoading] = useState(true);
   const [portal, setPortal] = useState<CustomerPortalPayload | null>(null);
 
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
-  const [stagingHint, setStagingHint] = useState("");
+  const [hint, setHint] = useState("");
   const [authError, setAuthError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -77,20 +79,20 @@ export default function CustomerAccountPage() {
       const res = await fetch("/api/auth/customer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step: "request_otp", phone }),
+        body: JSON.stringify({ step: "request_otp", email, phone }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
-        stagingHint?: string;
+        hint?: string;
       };
       if (!res.ok || !data.ok) {
         throw new Error(data.error ?? "Unable to send verification code.");
       }
       setOtpSent(true);
-      setStagingHint(data.stagingHint ?? "");
+      setHint(data.hint ?? "");
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Failed to send OTP.");
+      setAuthError(err instanceof Error ? err.message : "Failed to send code.");
     } finally {
       setSubmitting(false);
     }
@@ -104,7 +106,7 @@ export default function CustomerAccountPage() {
       const res = await fetch("/api/auth/customer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step: "verify_otp", phone, otpCode }),
+        body: JSON.stringify({ step: "verify_otp", email, phone, otpCode }),
       });
       const data = (await res.json()) as CustomerPortalPayload & {
         ok?: boolean;
@@ -151,15 +153,15 @@ export default function CustomerAccountPage() {
           transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
           className="mx-auto max-w-md rounded-2xl border border-hairline bg-white p-6 sm:p-8 shadow-sm"
         >
-          <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
+          <div className="flex items-center gap-2 text-gold-700 text-xs font-extrabold uppercase tracking-widest">
             <ShieldCheck className="h-4 w-4" />
-            Verified Phone OTP Sign-In (C-09)
+            Client Account
           </div>
-          <h1 className="mt-2 font-serif text-2xl font-semibold text-navy-900">
-            Access Your Digital Cards &amp; History
+          <h1 className="mt-2 font-serif text-3xl font-extrabold text-navy-900">
+            Your cards &amp; bookings
           </h1>
-          <p className="mt-2 text-xs text-muted leading-relaxed">
-            For your privacy, viewing digital Club ID cards, loyalty stamps, gift vouchers, and complaints requires verified phone OTP authentication.
+          <p className="mt-2 text-sm font-medium text-muted leading-relaxed">
+            For both <strong>Club members</strong> and <strong>Walk-in loyalty</strong> clients. Verify your email to view digital Club ID cards, loyalty stamps, reward vouchers, gift cards and bookings.
           </p>
 
           <AnimatePresence mode="wait">
@@ -174,16 +176,28 @@ export default function CustomerAccountPage() {
                 className="mt-6 space-y-4"
               >
                 <div>
-                  <label className="block text-xs font-semibold text-navy-900">
-                    Phone Number *
+                  <label className="block text-sm font-bold text-navy-900">
+                    Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-base font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-navy-900">
+                    Phone number (links walk-in visits)
                   </label>
                   <input
                     type="tel"
-                    required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="0814 874 1382"
-                    className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
+                    className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-base font-medium"
                   />
                 </div>
                 {authError && (
@@ -193,7 +207,7 @@ export default function CustomerAccountPage() {
                     animate={{ opacity: 1, x: [...SHAKE_KEYFRAMES] }}
                     transition={{ duration: 0.36, ease: EASE_CALM }}
                     role="alert"
-                    className="text-xs text-red-700 font-medium"
+                    className="text-sm text-red-700 font-semibold"
                   >
                     {authError}
                   </motion.p>
@@ -201,10 +215,10 @@ export default function CustomerAccountPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-base font-extrabold text-white hover:bg-navy-800 disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {submitting ? "Sending Code..." : "Send OTP Verification Code"}
+                  {submitting ? "Sending code..." : "Send email verification code"}
                 </button>
               </motion.form>
             ) : (
@@ -217,22 +231,22 @@ export default function CustomerAccountPage() {
                 onSubmit={verifyOtp}
                 className="mt-6 space-y-4"
               >
-                {stagingHint && (
-                  <div className="rounded-[10px] bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                    {stagingHint}
+                {hint && (
+                  <div className="rounded-[10px] bg-ivory-50 border border-gold-500/40 p-3 text-sm font-medium text-navy-900">
+                    {hint}
                   </div>
                 )}
                 <div>
-                  <label className="block text-xs font-semibold text-navy-900">
-                    Enter 6-Digit OTP *
+                  <label className="block text-sm font-bold text-navy-900">
+                    6-digit verification code *
                   </label>
                   <input
                     type="text"
                     required
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="246810"
-                    className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm font-mono tracking-widest"
+                    placeholder="123456"
+                    className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-base font-mono tracking-widest"
                   />
                 </div>
                 {authError && (
@@ -242,7 +256,7 @@ export default function CustomerAccountPage() {
                     animate={{ opacity: 1, x: [...SHAKE_KEYFRAMES] }}
                     transition={{ duration: 0.36, ease: EASE_CALM }}
                     role="alert"
-                    className="text-xs text-red-700 font-medium"
+                    className="text-sm text-red-700 font-semibold"
                   >
                     {authError}
                   </motion.p>
@@ -250,17 +264,17 @@ export default function CustomerAccountPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-base font-extrabold text-white hover:bg-navy-800 disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {submitting ? "Verifying..." : "Verify & Open My Account"}
+                  {submitting ? "Verifying..." : "Verify & open account"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setOtpSent(false)}
-                  className="w-full text-xs text-muted hover:text-navy-900"
+                  className="w-full text-sm font-semibold text-muted hover:text-navy-900"
                 >
-                  Use a different phone number
+                  Use another email
                 </button>
               </motion.form>
             )}
@@ -279,12 +293,17 @@ export default function CustomerAccountPage() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gold-700">
               Verified Client Account
             </p>
-            <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
-              {portal.phoneE164}
+            <h1 className="mt-1 font-serif text-3xl font-extrabold text-navy-900">
+              {portal.email || portal.phoneE164}
             </h1>
+            {portal.email && portal.phoneE164 && (
+              <p className="text-sm font-semibold text-muted mt-0.5">
+                {portal.phoneE164}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -385,14 +404,30 @@ export default function CustomerAccountPage() {
                       {portal.referrals?.filter((r) => r.status === "verified").length ?? 0} / 5
                     </strong>
                   </p>
+                  {portal.loyalty.vouchers &&
+                    portal.loyalty.vouchers.some((v) => v.status === "active") && (
+                      <div className="pt-2 space-y-1">
+                        <p className="font-bold text-navy-900">Active vouchers:</p>
+                        {portal.loyalty.vouchers
+                          .filter((v) => v.status === "active")
+                          .map((v) => (
+                            <div
+                              key={v.id}
+                              className="rounded-lg bg-navy-900 px-3 py-1.5 font-mono text-[11px] font-bold text-gold-400"
+                            >
+                              {v.code} · {v.label}
+                            </div>
+                          ))}
+                      </div>
+                    )}
                 </div>
                 <QrCodeDisplay value={portal.loyalty.qrToken} size={92} />
               </div>
             ) : (
               <p className="text-xs text-muted">
-                No walk-in loyalty card linked to this number yet. Claim your first stamp at reception or via{" "}
-                <Link href="/loyalty" className="underline text-navy-900">
-                  Electronic Loyalty
+                No walk-in loyalty card linked yet. Scan the salon QR after your visit on{" "}
+                <Link href="/loyalty" className="underline text-navy-900 font-bold">
+                  Loyalty &amp; Referrals
                 </Link>
                 .
               </p>

@@ -1,6 +1,7 @@
 import React from "react";
 import type { BookingCategory } from "@/lib/catalogue";
 import { getPublicBootstrap } from "@/lib/store";
+import { getLagosCurrentHourMin, getLagosIsoDate } from "@/lib/utils";
 import { BookingFlowClient } from "@/components/BookingFlowClient";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,17 @@ export default async function BookPage({
     ? (params.category as BookingCategory)
     : undefined;
 
+  const { hour, minute } = getLagosCurrentHourMin();
+  const initialClock = {
+    today: getLagosIsoDate(0),
+    tomorrow: getLagosIsoDate(1),
+    nextWeek: getLagosIsoDate(7),
+    oneMonth: getLagosIsoDate(30),
+    twoMonths: getLagosIsoDate(60),
+    maxDate: getLagosIsoDate(90),
+    nowMins: hour * 60 + minute,
+  };
+
   return (
     <div className="bg-ivory-50 min-h-screen py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -42,6 +54,7 @@ export default async function BookPage({
           bookableStaff={staff}
           initialCategory={initialCategory}
           initialServiceId={params.serviceId}
+          initialClock={initialClock}
         />
       </div>
     </div>

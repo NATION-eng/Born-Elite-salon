@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { CelebrationCheck } from "@/components/motion/GlassPrimitives";
 import type { CatalogueItem } from "@/lib/catalogue";
-import { GATE0_DEFAULTS, BRAND } from "@/lib/config";
+import { GATE0_DEFAULTS } from "@/lib/config";
 import { DURATION, EASE_GLASS, SHAKE_KEYFRAMES } from "@/lib/motion";
 import type { CardRecord } from "@/lib/types";
 import { QrCodeDisplay } from "./QrCodeDisplay";
@@ -180,8 +180,8 @@ export function GiftCardsClient({
                   </strong>
                 </div>
               </div>
-              <p className="text-[11px] text-white/65 italic font-serif">
-                {BRAND.slogan} · Code: {issuedCard.cardNumber}
+              <p className="text-xs font-semibold text-white/80">
+                Single-use signed code: <strong className="font-mono text-gold-400">{issuedCard.cardNumber}</strong> · Do not share publicly.
               </p>
             </div>
 

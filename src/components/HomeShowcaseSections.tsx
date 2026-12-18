@@ -42,14 +42,12 @@ interface HomeShowcaseSectionsProps {
   spotlightProduct: CatalogueItem;
   clubTiers: ClubTierRecord[];
   testimonials: PublicTestimonial[];
-  children: React.ReactNode;
 }
 
 export function HomeShowcaseSections({
   spotlightProduct,
   clubTiers,
   testimonials,
-  children,
 }: HomeShowcaseSectionsProps) {
   const heroRef = useRef<HTMLElement | null>(null);
   const prefersReduced = useHydratedReducedMotion();
@@ -144,7 +142,7 @@ export function HomeShowcaseSections({
                 </MagneticButton>
 
                 <Link
-                  href="/#services"
+                  href="/prices"
                   className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-navy-950/60 px-6 py-3.5 text-base font-bold text-white backdrop-blur-xs be-lift hover:border-gold-400 hover:text-gold-400"
                 >
                   See prices
@@ -390,8 +388,28 @@ export function HomeShowcaseSections({
         </HorizontalGlideTrack>
       </section>
 
-      {/* SERVICE & PRICE MENU (injected from Server Component) */}
-      {children}
+      {/* DEDICATED PRICES & MENU LINK BAND (keeps home page short & calm) */}
+      <section className="bg-ivory-50 py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-5 border-y border-hairline py-10 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-serif text-3xl sm:text-4xl font-extrabold text-navy-900">
+                Prices &amp; Menu
+              </h2>
+              <p className="mt-1.5 text-base font-medium text-muted">
+                146 services and 20 salon products in Naira.
+              </p>
+            </div>
+            <Link
+              href="/prices"
+              className="inline-flex items-center gap-2 rounded-full bg-navy-900 px-7 py-3.5 text-base font-extrabold text-white be-lift hover:bg-navy-800 shrink-0"
+            >
+              <span>See all prices</span>
+              <ArrowRight className="h-4 w-4 text-gold-400" />
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* Soft blend into deep navy */}
       <div
