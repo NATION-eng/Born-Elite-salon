@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/CartProvider";
-import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { MotionRoot } from "@/components/motion/MotionRoot";
+import { Navbar } from "@/components/Navbar";
 import { BRAND } from "@/lib/config";
 
 const playfair = Playfair_Display({
@@ -48,7 +49,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-white text-ink">
         <CartProvider>
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 flex flex-col">
+            <MotionRoot>{children}</MotionRoot>
+          </main>
           <Footer />
         </CartProvider>
       </body>

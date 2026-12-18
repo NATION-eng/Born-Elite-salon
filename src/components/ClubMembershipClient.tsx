@@ -2,20 +2,28 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "./motion/useHydratedReducedMotion";
 import {
   AlertTriangle,
-  CheckCircle2,
   Crown,
   Loader2,
   Plus,
   Printer,
+  RotateCw,
   ShieldCheck,
   Trash2,
   Users,
 } from "lucide-react";
-import { QrCodeDisplay } from "./QrCodeDisplay";
+import { CelebrationCheck } from "@/components/motion/GlassPrimitives";
 import { BrandLogo } from "./BrandLogo";
+import { QrCodeDisplay } from "./QrCodeDisplay";
 import { BRAND } from "@/lib/config";
+import {
+  DURATION,
+  EASE_GLASS,
+  SHAKE_KEYFRAMES,
+} from "@/lib/motion";
 import type {
   CardRecord,
   ClubTierRecord,
@@ -38,8 +46,13 @@ export function ClubMembershipClient({
   maxFamilyMembers,
   verifyRef,
 }: ClubMembershipClientProps) {
-  const [selectedTierId, setSelectedTierId] = useState(tiers[0]?.id ?? "premium");
-  const [membershipType, setMembershipType] = useState<"single" | "family">("single");
+  const prefersReduced = useHydratedReducedMotion();
+  const [selectedTierId, setSelectedTierId] = useState(
+    tiers[0]?.id ?? "premium"
+  );
+  const [membershipType, setMembershipType] = useState<"single" | "family">(
+    "single"
+  );
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -47,14 +60,19 @@ export function ClubMembershipClient({
     { fullName: string; phone: string; isMinor: boolean }[]
   >([{ fullName: "", phone: "", isMinor: false }]);
   const [personalClipper, setPersonalClipper] = useState(false);
-  const [deliveryMethod, setDeliveryMethod] = useState<"pickup" | "delivery">("pickup");
+  const [deliveryMethod, setDeliveryMethod] = useState<"pickup" | "delivery">(
+    "pickup"
+  );
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [errorSeq, setErrorSeq] = useState(0);
 
-  // Verification / Issued Digital Card state
+  // Interactive 3D flip for digital ID card
+  const [cardFlipped, setCardFlipped] = useState(false);
+
   const [verifying, setVerifying] = useState(Boolean(verifyRef));
   const [verifyError, setVerifyError] = useState("");
   const [activatedMembership, setActivatedMembership] =
@@ -155,13 +173,13 @@ export function ClubMembershipClient({
       window.location.href = data.authorizationUrl;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Payment setup failed.");
+      setErrorSeq((s) => s + 1);
       setSubmitting(false);
     }
   };
 
   return (
     <div className="space-y-10">
-      {/* Verification Status Banner / Issued Digital Club ID Card */}
       {verifying && (
         <div className="rounded-2xl border border-gold-500/40 bg-white p-6 flex items-center gap-3">
           <Loader2 className="h-6 w-6 animate-spin text-navy-900" />
@@ -172,79 +190,141 @@ export function ClubMembershipClient({
       )}
 
       {verifyError && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 flex items-start gap-3 text-amber-900">
+        <motion.div
+          initial={prefersReduced ? false : { x: 0 }}
+          animate={prefersReduced ? undefined : { x: SHAKE_KEYFRAMES }}
+          transition={{ duration: 0.36 }}
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-5 flex items-start gap-3 text-amber-900"
+        >
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
           <div className="text-sm">
             <p className="font-semibold">Membership Not Activated</p>
             <p className="mt-1">{verifyError}</p>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {activatedMembership && activatedCard && (
-        <div className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-sm">
-          <div className="flex items-center gap-2 text-emerald-700">
-            <CheckCircle2 className="h-6 w-6" />
-            <h2 className="font-serif text-2xl font-semibold text-navy-900">
-              Club Membership Active — Digital ID Issued
-            </h2>
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+          className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <CelebrationCheck />
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-gold-700">
+                  Paystack Confirmed
+                </p>
+                <h2 className="font-serif text-2xl font-semibold text-navy-900">
+                  Club Membership Active — Digital ID Issued
+                </h2>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCardFlipped((f) => !f)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-ivory-50 px-4 py-2 text-xs font-semibold text-navy-900 be-lift hover:border-gold-500"
+            >
+              <RotateCw className="h-3.5 w-3.5 text-gold-700" />
+              {cardFlipped ? "Show Card Front" : "Flip Card for QR"}
+            </button>
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-12 items-center">
-            {/* Digital Navy/Gold/White ID Card */}
-            <div className="lg:col-span-7 rounded-2xl bg-navy-900 p-6 text-white border border-gold-500/50 shadow-xl">
-              <div className="flex items-start justify-between gap-4 border-b border-white/15 pb-4">
-                <BrandLogo variant="on-dark" size="md" showTagline />
-                <span className="rounded-full bg-gold-500 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-navy-950">
-                  {activatedMembership.tierName} · {activatedMembership.membershipType}
-                </span>
-              </div>
+            {/* Interactive 3D Flippable & Shimmering Navy/Gold/White Digital Club ID Card */}
+            <div className="lg:col-span-7 be-perspective">
+              <motion.div
+                onClick={() => setCardFlipped((f) => !f)}
+                animate={
+                  prefersReduced
+                    ? undefined
+                    : { rotateY: cardFlipped ? 180 : 0 }
+                }
+                transition={{ duration: 0.58, ease: EASE_GLASS }}
+                className="relative min-h-[260px] w-full cursor-pointer be-preserve-3d"
+              >
+                {/* FRONT FACE */}
+                <div
+                  className={cn(
+                    "be-backface-hidden be-card-shine rounded-2xl bg-navy-900 p-6 text-white border border-gold-500/50 shadow-xl flex flex-col justify-between min-h-[260px]",
+                    prefersReduced && cardFlipped ? "hidden" : ""
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-4 border-b border-white/15 pb-4">
+                    <BrandLogo variant="on-dark" size="md" showTagline />
+                    <span className="rounded-full bg-gold-500 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-navy-950">
+                      {activatedMembership.tierName} ·{" "}
+                      {activatedMembership.membershipType}
+                    </span>
+                  </div>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 items-center">
-                <div className="space-y-2.5 text-sm">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-white/60">
-                      Main Member
-                    </p>
-                    <p className="font-serif text-xl font-semibold text-white">
-                      {activatedMembership.fullName}
-                    </p>
+                  <div className="grid gap-4 sm:grid-cols-2 py-4 text-sm">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-wider text-white/60">
+                        Main Member
+                      </p>
+                      <p className="font-serif text-2xl font-semibold text-white">
+                        {activatedMembership.fullName}
+                      </p>
+                    </div>
+                    <div className="sm:text-right">
+                      <p className="text-[11px] uppercase tracking-wider text-white/60">
+                        Membership No.
+                      </p>
+                      <p className="font-mono text-base font-bold text-gold-400">
+                        {activatedMembership.membershipNumber}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-white/60">
-                      Membership No.
-                    </p>
-                    <p className="font-mono font-bold text-gold-400">
-                      {activatedMembership.membershipNumber}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-white/60">
-                      Valid Until
-                    </p>
-                    <p className="font-medium">
+
+                  <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between text-[11px] text-white/75">
+                    <span className="font-serif italic text-gold-400">
+                      {BRAND.slogan}
+                    </span>
+                    <span>
+                      Valid Until:{" "}
                       {activatedMembership.expiresAt
                         ? formatLagosDate(activatedMembership.expiresAt)
                         : "Active"}
-                    </p>
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex sm:justify-end">
+                {/* BACK FACE (Scannable QR) */}
+                <div
+                  style={
+                    prefersReduced ? undefined : { transform: "rotateY(180deg)" }
+                  }
+                  className={cn(
+                    "be-backface-hidden absolute inset-0 rounded-2xl bg-navy-950 p-6 text-white border border-gold-500/50 shadow-xl flex flex-wrap items-center justify-between gap-4 min-h-[260px]",
+                    prefersReduced && !cardFlipped ? "hidden" : ""
+                  )}
+                >
+                  <div className="space-y-2 text-xs max-w-xs">
+                    <p className="text-gold-400 font-bold uppercase tracking-widest text-[11px]">
+                      Staff Till Verification
+                    </p>
+                    <p className="text-white/85 leading-relaxed">
+                      Present this QR at reception before your visit to verify active tier pricing and covered family members.
+                    </p>
+                    <p className="text-white/65">
+                      Printed ID Status:{" "}
+                      <strong className="text-white">
+                        {activatedMembership.printFulfilmentStatus}
+                      </strong>
+                    </p>
+                  </div>
                   <QrCodeDisplay
                     value={activatedCard.qrToken}
-                    size={120}
+                    size={124}
                     label="Club membership verification QR"
                   />
                 </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between text-[11px] text-white/75">
-                <span className="font-serif italic text-gold-400">
-                  {BRAND.slogan}
-                </span>
-                <span>Printed ID Status: {activatedMembership.printFulfilmentStatus}</span>
-              </div>
+              </motion.div>
             </div>
 
             <div className="lg:col-span-5 space-y-3 text-sm text-muted">
@@ -252,21 +332,26 @@ export function ClubMembershipClient({
                 <Printer className="h-5 w-5 text-gold-700 shrink-0 mt-0.5" />
                 <p>
                   Your hard-copy printed ID card has been flagged as{" "}
-                  <strong className="text-navy-900">queued for production</strong>{" "}
-                  ({activatedMembership.deliveryMethod === "delivery"
+                  <strong className="text-navy-900">
+                    queued for production
+                  </strong>{" "}
+                  (
+                  {activatedMembership.deliveryMethod === "delivery"
                     ? `Deliver to: ${activatedMembership.deliveryAddress}`
-                    : "Pickup at Born Elite Salon"}).
+                    : "Pickup at Born Elite Salon"}
+                  ).
                 </p>
               </div>
               {activatedMembership.personalClipperIncluded && (
                 <p>
-                  <strong>Personal Clipper:</strong> Assigned to your membership ({activatedMembership.clipperStorageStatus}).
+                  <strong>Personal Clipper:</strong> Assigned to your membership (
+                  {activatedMembership.clipperStorageStatus}).
                 </p>
               )}
               <div className="pt-2 flex flex-wrap gap-2">
                 <Link
                   href="/book"
-                  className="rounded-full bg-navy-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"
+                  className="rounded-full bg-navy-900 px-5 py-2.5 text-xs font-semibold text-white be-lift hover:bg-navy-800"
                 >
                   Book at Member Rate
                 </Link>
@@ -279,10 +364,10 @@ export function ClubMembershipClient({
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
-      {/* Tier Comparison Cards (Premium vs Higher Tier) */}
+      {/* Tier Comparison Cards */}
       <div className="grid gap-6 md:grid-cols-2">
         {tiers.map((tier) => {
           const selected = tier.id === selectedTierId;
@@ -292,7 +377,7 @@ export function ClubMembershipClient({
               type="button"
               onClick={() => setSelectedTierId(tier.id)}
               className={cn(
-                "rounded-2xl border p-6 text-left transition-all flex flex-col justify-between",
+                "rounded-2xl border p-6 text-left transition-all flex flex-col justify-between be-lift",
                 selected
                   ? "border-gold-500 bg-navy-900 text-white shadow-lg"
                   : "border-hairline bg-white text-navy-900 hover:border-gold-500"
@@ -302,7 +387,9 @@ export function ClubMembershipClient({
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-gold-400">
                     <Crown className="h-4 w-4 text-gold-500" />
-                    {tier.id === "higher" ? "Higher Tier (Name TBD)" : "Core Tier"}
+                    {tier.id === "higher"
+                      ? "Higher Tier (Name TBD)"
+                      : "Core Tier"}
                   </span>
                   {!tier.isPricingConfirmed && (
                     <span
@@ -323,7 +410,13 @@ export function ClubMembershipClient({
                 </h2>
                 <div className="mt-3 flex flex-wrap gap-4 text-sm">
                   <div>
-                    <p className={selected ? "text-white/65 text-xs" : "text-muted text-xs"}>
+                    <p
+                      className={
+                        selected
+                          ? "text-white/65 text-xs"
+                          : "text-muted text-xs"
+                      }
+                    >
                       Single
                     </p>
                     <p className="font-bold text-lg text-gold-400">
@@ -331,7 +424,13 @@ export function ClubMembershipClient({
                     </p>
                   </div>
                   <div>
-                    <p className={selected ? "text-white/65 text-xs" : "text-muted text-xs"}>
+                    <p
+                      className={
+                        selected
+                          ? "text-white/65 text-xs"
+                          : "text-muted text-xs"
+                      }
+                    >
                       Family (up to {maxFamilyMembers})
                     </p>
                     <p className="font-bold text-lg text-gold-400">
@@ -339,7 +438,13 @@ export function ClubMembershipClient({
                     </p>
                   </div>
                   <div>
-                    <p className={selected ? "text-white/65 text-xs" : "text-muted text-xs"}>
+                    <p
+                      className={
+                        selected
+                          ? "text-white/65 text-xs"
+                          : "text-muted text-xs"
+                      }
+                    >
                       Member Visit Discount
                     </p>
                     <p className="font-bold text-lg">
@@ -360,13 +465,16 @@ export function ClubMembershipClient({
                     <strong>Haircut:</strong> {tier.haircutBenefit}
                   </li>
                   <li>
-                    <strong>Pedicure &amp; Manicure:</strong> {tier.maniPediBenefit}
+                    <strong>Pedicure &amp; Manicure:</strong>{" "}
+                    {tier.maniPediBenefit}
                   </li>
                   <li>
-                    <strong>Female &amp; Spa Parity:</strong> {tier.femaleBenefitNote}
+                    <strong>Female &amp; Spa Parity:</strong>{" "}
+                    {tier.femaleBenefitNote}
                   </li>
                   <li>
-                    <strong>Note:</strong> Club members pay reduced visit rates (visits are not free).
+                    <strong>Note:</strong> Club members pay reduced visit rates
+                    (visits are not free).
                   </li>
                 </ul>
               </div>
@@ -375,7 +483,7 @@ export function ClubMembershipClient({
         })}
       </div>
 
-      {/* Membership Paywall Form (PRD Section 4 + C-07) */}
+      {/* Membership Paywall Form */}
       <form
         onSubmit={handlePaySubmit}
         className="grid gap-8 lg:grid-cols-12 rounded-2xl border border-hairline bg-white p-6 sm:p-8"
@@ -434,7 +542,6 @@ export function ClubMembershipClient({
             />
           </div>
 
-          {/* Single vs Family Switch */}
           <div>
             <label className="block text-xs font-semibold text-navy-900 mb-2">
               Membership Coverage
@@ -446,7 +553,7 @@ export function ClubMembershipClient({
                   type="button"
                   onClick={() => setMembershipType(mode)}
                   className={cn(
-                    "rounded-[10px] border px-4 py-3 text-sm font-semibold capitalize flex items-center justify-center gap-2",
+                    "rounded-[10px] border px-4 py-3 text-sm font-semibold capitalize flex items-center justify-center gap-2 transition-colors",
                     membershipType === mode
                       ? "border-navy-900 bg-navy-900 text-white"
                       : "border-hairline bg-ivory-50 text-navy-900"
@@ -540,7 +647,6 @@ export function ClubMembershipClient({
             </div>
           )}
 
-          {/* Optional Personal Clipper */}
           <label className="flex items-start gap-3 rounded-[10px] border border-hairline bg-ivory-50 p-4 cursor-pointer">
             <input
               type="checkbox"
@@ -558,7 +664,6 @@ export function ClubMembershipClient({
             </div>
           </label>
 
-          {/* Delivery or Pickup for Printed ID Card (C-07) */}
           <div className="space-y-3">
             <label className="block text-xs font-semibold text-navy-900">
               Printed Hard-Copy Club ID Card Receiving Option *
@@ -568,7 +673,7 @@ export function ClubMembershipClient({
                 type="button"
                 onClick={() => setDeliveryMethod("pickup")}
                 className={cn(
-                  "rounded-[10px] border px-3 py-2.5 text-xs font-semibold",
+                  "rounded-[10px] border px-3 py-2.5 text-xs font-semibold transition-colors",
                   deliveryMethod === "pickup"
                     ? "border-navy-900 bg-navy-900 text-white"
                     : "border-hairline bg-ivory-50 text-navy-900"
@@ -580,7 +685,7 @@ export function ClubMembershipClient({
                 type="button"
                 onClick={() => setDeliveryMethod("delivery")}
                 className={cn(
-                  "rounded-[10px] border px-3 py-2.5 text-xs font-semibold",
+                  "rounded-[10px] border px-3 py-2.5 text-xs font-semibold transition-colors",
                   deliveryMethod === "delivery"
                     ? "border-navy-900 bg-navy-900 text-white"
                     : "border-hairline bg-ivory-50 text-navy-900"
@@ -620,7 +725,6 @@ export function ClubMembershipClient({
           </label>
         </div>
 
-        {/* Exact Amount Summary & Paystack Button */}
         <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl bg-navy-900 p-6 text-white">
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-gold-400 text-xs font-semibold uppercase tracking-widest">
@@ -668,9 +772,15 @@ export function ClubMembershipClient({
 
           <div className="mt-6 space-y-3">
             {error && (
-              <div className="rounded-[10px] bg-red-950/70 border border-red-400/50 p-3 text-xs text-red-200">
+              <motion.div
+                key={errorSeq}
+                initial={prefersReduced ? false : { x: 0 }}
+                animate={prefersReduced ? undefined : { x: SHAKE_KEYFRAMES }}
+                transition={{ duration: 0.36 }}
+                className="rounded-[10px] bg-red-950/70 border border-red-400/50 p-3 text-xs text-red-200"
+              >
                 {error}
-              </div>
+              </motion.div>
             )}
 
             <button

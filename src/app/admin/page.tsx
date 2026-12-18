@@ -1,5 +1,5 @@
 import React from "react";
-import { AdminDashboardClient } from "@/components/AdminDashboardClient";
+import { AdminPortalLoader } from "@/components/AdminPortalLoader";
 
 export const metadata = {
   title: "Staff & Admin Portal",
@@ -8,5 +8,5 @@ export const metadata = {
 };
 
 export default function AdminPage() {
-  return <AdminDashboardClient />;
+  return <AdminPortalLoader />;
 }

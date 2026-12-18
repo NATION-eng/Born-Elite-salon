@@ -37,6 +37,10 @@ import {
   type StaffProfile,
 } from "@/lib/types";
 import { cn, formatLagosDate, formatLagosDateTime, formatNaira } from "@/lib/utils";
+import { AnimatePresence, motion } from "framer-motion";
+import { AdminSkeleton } from "./AdminSkeleton";
+import { CountUpNumber } from "./motion/GlassPrimitives";
+import { DURATION, EASE_CALM, EASE_GLASS, SHAKE_KEYFRAMES } from "@/lib/motion";
 
 type AdminBooking = BookingRecord & { hairstyleSignedUrl?: string | null };
 
@@ -153,6 +157,62 @@ export function AdminDashboardClient() {
 
   // Action feedback toast
   const [toast, setToast] = useState("");
+  const [toastVariant, setToastVariant] = useState<"success" | "error">("success");
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [shakeId, setShakeId] = useState<string | null>(null);
+  const [detailBooking, setDetailBooking] = useState<AdminBooking | null>(null);
+  const [detailMember, setDetailMember] = useState<MembershipAccountRecord | null>(null);
+  const [threadFeedback, setThreadFeedback] = useState<FeedbackRecord | null>(null);
+  const [threadNoteText, setThreadNoteText] = useState("");
+  const [threadNoteInternal, setThreadNoteInternal] = useState(false);
+  const [referralReviewing, setReferralReviewing] = useState<{
+    id: string;
+    decision: "verified" | "rejected";
+    reason: string;
+  } | null>(null);
+
+  const showToast = (msg: string, variant: "success" | "error" = "success") => {
+    setToastVariant(variant);
+    setToast(msg);
+  };
+
+  const flashHighlight = (id: string) => {
+    setHighlightedId(id);
+    window.setTimeout(() => {
+      setHighlightedId((curr) => (curr === id ? null : curr));
+    }, 1600);
+  };
+
+  const triggerErrorShake = (id: string) => {
+    setShakeId(id);
+    window.setTimeout(() => {
+      setShakeId((curr) => (curr === id ? null : curr));
+    }, 520);
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (lightboxBooking) {
+        setLightboxBooking(null);
+      } else if (threadFeedback) {
+        setThreadFeedback(null);
+      } else if (detailMember) {
+        setDetailMember(null);
+      } else if (detailBooking) {
+        setDetailBooking(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxBooking, threadFeedback, detailMember, detailBooking]);
 
   const fetchDashboard = async () => {
     setLoading(true);
@@ -262,102 +322,162 @@ export function AdminDashboardClient() {
     bookingId: string,
     status: BookingRecord["status"]
   ) => {
-    const res = await fetch("/api/admin/dashboard", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "booking_status", bookingId, status }),
-    });
-    if (res.ok) {
-      setToast(`Booking status updated to ${status}.`);
+    const prevData = data;
+    const prevDetail = detailBooking;
+    const opKey = `booking:${bookingId}:${status}`;
+    setBusyKey(opKey);
+
+    if (data) {
+      setData({
+        ...data,
+        bookings: data.bookings.map((b) =>
+          b.id === bookingId ? { ...b, status } : b
+        ),
+      });
+    }
+    if (detailBooking?.id === bookingId) {
+      setDetailBooking({ ...detailBooking, status });
+    }
+    flashHighlight(bookingId);
+
+    try {
+      const res = await fetch("/api/admin/dashboard", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "booking_status", bookingId, status }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Could not update booking status.");
+      }
+      showToast(`Booking status updated to ${status}.`);
       fetchDashboard();
+    } catch (err) {
+      if (prevData) setData(prevData);
+      if (prevDetail) setDetailBooking(prevDetail);
+      triggerErrorShake(bookingId);
+      showToast(
+        err instanceof Error
+          ? `${err.message} Changes rolled back.`
+          : "Update failed — rolled back.",
+        "error"
+      );
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleTillLookup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!tillQuery.trim()) return;
-    const res = await fetch(
-      `/api/admin/dashboard?lookup=${encodeURIComponent(tillQuery)}`
-    );
-    const json = await res.json();
-    if (res.ok) {
-      setTillResult(json);
-    } else {
-      setToast(json.error ?? "Lookup failed.");
+    setBusyKey("till_lookup");
+    try {
+      const res = await fetch(
+        `/api/admin/dashboard?lookup=${encodeURIComponent(tillQuery)}`
+      );
+      const json = await res.json();
+      if (res.ok) {
+        setTillResult(json);
+      } else {
+        showToast(json.error ?? "Lookup failed.", "error");
+      }
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleIssueTillToken = async () => {
-    const res = await fetch("/api/loyalty", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "issue_till_token",
-        serviceName: tillServiceName,
-      }),
-    });
-    const json = (await res.json()) as {
-      ok?: boolean;
-      tillToken?: DynamicTillToken;
-      error?: string;
-    };
-    if (res.ok && json.tillToken) {
-      setIssuedTillToken(json.tillToken);
-      setToast(`Single-use token ${json.tillToken.token} generated (5 min TTL).`);
-    } else {
-      setToast(json.error ?? "Could not issue token.");
+    setBusyKey("issue_till_token");
+    try {
+      const res = await fetch("/api/loyalty", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "issue_till_token",
+          serviceName: tillServiceName,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        tillToken?: DynamicTillToken;
+        error?: string;
+      };
+      if (res.ok && json.tillToken) {
+        setIssuedTillToken(json.tillToken);
+        showToast(
+          `Single-use token ${json.tillToken.token} generated (5 min TTL).`
+        );
+      } else {
+        showToast(json.error ?? "Could not issue token.", "error");
+      }
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleStaffStamp = async (action: "staff_stamp" | "staff_reverse") => {
     setStampStatusMsg("");
-    const res = await fetch("/api/loyalty", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action,
-        phone: stampPhone,
-        customerName: stampName,
-        serviceName: stampService,
-        reason: reverseReason,
-      }),
-    });
-    const json = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
-      account?: LoyaltyAccountRecord;
-    };
-    if (!res.ok || !json.ok || !json.account) {
-      setStampStatusMsg(json.error ?? "Failed.");
-    } else {
-      setStampStatusMsg(
-        `Updated ${json.account.customerName}: Round ${json.account.round}, ${json.account.paidStampsInRound}/4 stamps.`
-      );
-      fetchDashboard();
+    setBusyKey(action);
+    try {
+      const res = await fetch("/api/loyalty", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          phone: stampPhone,
+          customerName: stampName,
+          serviceName: stampService,
+          reason: reverseReason,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        account?: LoyaltyAccountRecord;
+      };
+      if (!res.ok || !json.ok || !json.account) {
+        setStampStatusMsg(json.error ?? "Failed.");
+        showToast(json.error ?? "Loyalty update failed.", "error");
+      } else {
+        setStampStatusMsg(
+          `Updated ${json.account.customerName}: Round ${json.account.round}, ${json.account.paidStampsInRound}/4 stamps.`
+        );
+        showToast(`Loyalty stamp logged for ${json.account.customerName}.`);
+        fetchDashboard();
+      }
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleGiftRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
     setGiftRedeemMsg("");
-    const res = await fetch("/api/gift-cards", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ qrOrCode: giftRedeemCode }),
-    });
-    const json = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
-      card?: CardRecord;
-    };
-    if (res.ok && json.ok && json.card) {
-      setGiftRedeemMsg(
-        `Redeemed ${json.card.cardNumber} (${formatNaira(json.card.valueNgn ?? 0)}).`
-      );
-      setGiftRedeemCode("");
-      fetchDashboard();
-    } else {
-      setGiftRedeemMsg(json.error ?? "Redemption rejected.");
+    setBusyKey("gift_redeem");
+    try {
+      const res = await fetch("/api/gift-cards", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ qrOrCode: giftRedeemCode }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        card?: CardRecord;
+      };
+      if (res.ok && json.ok && json.card) {
+        setGiftRedeemMsg(
+          `Redeemed ${json.card.cardNumber} (${formatNaira(json.card.valueNgn ?? 0)}).`
+        );
+        setGiftRedeemCode("");
+        showToast(`Gift card ${json.card.cardNumber} redeemed.`);
+        fetchDashboard();
+      } else {
+        setGiftRedeemMsg(json.error ?? "Redemption rejected.");
+        showToast(json.error ?? "Redemption rejected.", "error");
+      }
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -398,67 +518,165 @@ export function AdminDashboardClient() {
     }
   };
 
-  const handleReplaceLostCard = async (cardId: string) => {
-    const res = await fetch("/api/admin/dashboard", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "replace_lost_card",
-        cardId,
-        reason: "Customer reported card lost — replaced via admin",
-      }),
-    });
-    const json = (await res.json()) as { ok?: boolean; error?: string };
-    if (res.ok) {
-      setToast("Old card deactivated & new replacement QR issued.");
-      fetchDashboard();
-    } else {
-      setToast(json.error ?? "Could not replace card.");
+  const handleReplaceLostCard = async (cardId: string, membershipId?: string) => {
+    const opKey = `replace_card:${cardId}`;
+    setBusyKey(opKey);
+    try {
+      const res = await fetch("/api/admin/dashboard", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "replace_lost_card",
+          cardId,
+          reason: "Customer reported card lost — replaced via admin",
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (res.ok) {
+        if (membershipId) flashHighlight(membershipId);
+        showToast("Old card deactivated & new replacement QR issued.");
+        fetchDashboard();
+      } else {
+        if (membershipId) triggerErrorShake(membershipId);
+        showToast(json.error ?? "Could not replace card.", "error");
+      }
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleReviewReferral = async (
     referralId: string,
-    decision: "verified" | "rejected"
+    decision: "verified" | "rejected",
+    reasonInput: string
   ) => {
-    const reason = window.prompt(
-      `Enter mandatory staff reason to mark referral ${decision}:`,
-      decision === "verified" ? "Verified paid first visit at till" : "No matching paid visit found"
-    );
-    if (!reason) return;
-    const res = await fetch("/api/loyalty", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "review_referral",
-        referralId,
-        decision,
-        reason,
-      }),
-    });
-    if (res.ok) {
-      setToast(`Referral marked ${decision} (reason logged).`);
+    const reason = reasonInput.trim();
+    if (!reason) {
+      triggerErrorShake(referralId);
+      showToast("Enter a staff verification reason before submitting.", "error");
+      return;
+    }
+
+    const prevData = data;
+    setBusyKey(`referral:${referralId}:${decision}`);
+    if (data) {
+      setData({
+        ...data,
+        referrals: data.referrals.map((r) =>
+          r.id === referralId
+            ? { ...r, status: decision, reviewReason: reason }
+            : r
+        ),
+      });
+    }
+    flashHighlight(referralId);
+
+    try {
+      const res = await fetch("/api/loyalty", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "review_referral",
+          referralId,
+          decision,
+          reason,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Could not review referral.");
+      }
+      setReferralReviewing(null);
+      showToast(`Referral marked ${decision} (reason logged).`);
       fetchDashboard();
+    } catch (err) {
+      if (prevData) setData(prevData);
+      triggerErrorShake(referralId);
+      showToast(
+        err instanceof Error
+          ? `${err.message} Rolled back.`
+          : "Referral update failed — rolled back.",
+        "error"
+      );
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleFeedbackAction = async (payload: {
     feedbackId: string;
     status?: FeedbackRecord["status"];
+    assignedStaffId?: string;
     noteBody?: string;
+    isInternalNote?: boolean;
     testimonialPublished?: boolean;
   }) => {
-    const res = await fetch("/api/feedback", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const json = (await res.json()) as { ok?: boolean; error?: string };
-    if (res.ok) {
-      setToast("Feedback record updated.");
+    const prevData = data;
+    const prevThread = threadFeedback;
+    const opKey = `feedback:${payload.feedbackId}`;
+    setBusyKey(opKey);
+
+    const assignedStaffName = payload.assignedStaffId
+      ? INITIAL_STAFF.find((s) => s.id === payload.assignedStaffId)?.name
+      : undefined;
+
+    const patchFeedback = (f: FeedbackRecord): FeedbackRecord =>
+      f.id !== payload.feedbackId
+        ? f
+        : {
+            ...f,
+            status: payload.status ?? f.status,
+            assignedStaffId: payload.assignedStaffId ?? f.assignedStaffId,
+            assignedStaffName: assignedStaffName ?? f.assignedStaffName,
+            testimonialPublished:
+              payload.testimonialPublished ?? f.testimonialPublished,
+          };
+
+    if (data) {
+      setData({
+        ...data,
+        feedback: data.feedback.map(patchFeedback),
+      });
+    }
+    if (threadFeedback?.id === payload.feedbackId) {
+      setThreadFeedback(patchFeedback(threadFeedback));
+    }
+    flashHighlight(payload.feedbackId);
+
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        feedback?: FeedbackRecord;
+      };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Action blocked by RBAC policy.");
+      }
+      if (json.feedback && threadFeedback?.id === payload.feedbackId) {
+        setThreadFeedback(json.feedback);
+      }
+      if (payload.noteBody) {
+        setThreadNoteText("");
+      }
+      showToast("Feedback record updated.");
       fetchDashboard();
-    } else {
-      setToast(json.error ?? "Action blocked by RBAC policy.");
+    } catch (err) {
+      if (prevData) setData(prevData);
+      if (prevThread) setThreadFeedback(prevThread);
+      triggerErrorShake(payload.feedbackId);
+      showToast(
+        err instanceof Error
+          ? `${err.message} Reverted.`
+          : "Feedback update blocked — reverted.",
+        "error"
+      );
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -488,11 +706,7 @@ export function AdminDashboardClient() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-ivory-50 flex items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-navy-900" />
-      </div>
-    );
+    return <AdminSkeleton />;
   }
 
   if (!data) {
@@ -663,33 +877,42 @@ export function AdminDashboardClient() {
           </div>
         </div>
 
-        {toast && (
-          <div className="flex items-center justify-between rounded-[10px] border border-gold-500/45 bg-white px-4 py-3 text-xs font-semibold text-navy-900 shadow-xs">
-            <span>{toast}</span>
-            <button type="button" onClick={() => setToast("")}>
-              <X className="h-4 w-4 text-muted" />
-            </button>
-          </div>
-        )}
-
         {/* Navigation Tabs */}
         <div className="flex flex-wrap gap-2">
-          {availableTabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={cn(
-                "rounded-full px-4 py-2 text-xs font-semibold transition-colors",
-                activeTab === t.id
-                  ? "bg-navy-900 text-white"
-                  : "bg-white border border-hairline text-navy-900 hover:border-gold-500"
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
+          {availableTabs.map((t) => {
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={cn(
+                  "relative rounded-full px-4 py-2 text-xs font-semibold transition-colors",
+                  isActive
+                    ? "text-white"
+                    : "bg-white border border-hairline text-navy-900 hover:border-gold-500"
+                )}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="be-admin-tab"
+                    transition={{ duration: DURATION.adminPanel, ease: EASE_CALM }}
+                    className="absolute inset-0 rounded-full bg-navy-900 shadow-xs"
+                  />
+                )}
+                <span className="relative z-10">{t.label}</span>
+              </button>
+            );
+          })}
         </div>
+
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.adminPanel, ease: EASE_CALM }}
+          className="space-y-6"
+        >
 
         {/* =================================================================
             TAB 1: BOOKINGS & FEMALE HAIRSTYLE PHOTO VIEW (SEC 3)
@@ -779,19 +1002,36 @@ export function AdminDashboardClient() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                    <div className="flex flex-wrap gap-1.5 shrink-0 items-center">
+                      <button
+                        type="button"
+                        onClick={() => setDetailBooking(b)}
+                        className={cn(
+                          "rounded-full border border-navy-900/20 bg-ivory-50 px-3 py-1.5 text-[11px] font-semibold text-navy-900 hover:border-gold-500 transition-colors",
+                          highlightedId === b.id && "be-row-highlight"
+                        )}
+                      >
+                        Details
+                      </button>
                       {(["arrived", "completed", "cancelled", "no_show"] as const).map(
-                        (nextStatus) => (
-                          <button
-                            key={nextStatus}
-                            type="button"
-                            onClick={() => handleBookingStatus(b.id, nextStatus)}
-                            disabled={b.status === nextStatus}
-                            className="rounded-full border border-hairline px-3 py-1.5 text-[11px] font-semibold capitalize hover:border-navy-900 disabled:opacity-40"
-                          >
-                            {nextStatus.replace("_", " ")}
-                          </button>
-                        )
+                        (nextStatus) => {
+                          const isOpBusy =
+                            busyKey === `booking:${b.id}:${nextStatus}`;
+                          return (
+                            <button
+                              key={nextStatus}
+                              type="button"
+                              onClick={() => handleBookingStatus(b.id, nextStatus)}
+                              disabled={b.status === nextStatus || isOpBusy}
+                              className="inline-flex items-center gap-1 rounded-full border border-hairline px-3 py-1.5 text-[11px] font-semibold capitalize hover:border-navy-900 disabled:opacity-40 transition-colors"
+                            >
+                              {isOpBusy && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              {nextStatus.replace("_", " ")}
+                            </button>
+                          );
+                        }
                       )}
                     </div>
                   </div>
@@ -836,13 +1076,18 @@ export function AdminDashboardClient() {
                     value={tillQuery}
                     onChange={(e) => setTillQuery(e.target.value)}
                     placeholder="QR token (BEC/BEL/BEG), name, or phone..."
-                    className="flex-1 rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
+                    className="flex-1 min-w-0 rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1 rounded-[10px] bg-navy-900 px-4 py-2 text-xs font-semibold text-white"
+                    disabled={busyKey === "till_lookup"}
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-navy-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                   >
-                    <Search className="h-4 w-4" />
+                    {busyKey === "till_lookup" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Search className="h-4 w-4" />
+                    )}
                     Find
                   </button>
                 </form>
@@ -880,12 +1125,16 @@ export function AdminDashboardClient() {
                     value={giftRedeemCode}
                     onChange={(e) => setGiftRedeemCode(e.target.value)}
                     placeholder="BE-GFT-... or BEG-... QR token"
-                    className="flex-1 rounded-[10px] border border-hairline px-3.5 py-2 text-sm font-mono uppercase"
+                    className="flex-1 min-w-0 rounded-[10px] border border-hairline px-3.5 py-2 text-sm font-mono uppercase"
                   />
                   <button
                     type="submit"
-                    className="rounded-[10px] bg-gold-500 px-4 py-2 text-xs font-bold text-navy-950 hover:bg-gold-400"
+                    disabled={busyKey === "gift_redeem"}
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-gold-500 px-4 py-2 text-xs font-bold text-navy-950 hover:bg-gold-400 disabled:opacity-50"
                   >
+                    {busyKey === "gift_redeem" && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
                     Redeem
                   </button>
                 </div>
@@ -913,13 +1162,17 @@ export function AdminDashboardClient() {
                     value={tillServiceName}
                     onChange={(e) => setTillServiceName(e.target.value)}
                     placeholder="Qualifying paid service..."
-                    className="flex-1 rounded-[10px] border border-hairline px-3 py-2 text-sm"
+                    className="flex-1 min-w-0 rounded-[10px] border border-hairline px-3 py-2 text-sm"
                   />
                   <button
                     type="button"
+                    disabled={busyKey === "issue_till_token"}
                     onClick={handleIssueTillToken}
-                    className="rounded-[10px] bg-navy-900 px-4 py-2 text-xs font-semibold text-white"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-navy-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                   >
+                    {busyKey === "issue_till_token" && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
                     Generate Till Token
                   </button>
                 </div>
@@ -1107,12 +1360,19 @@ export function AdminDashboardClient() {
                 </div>
               ) : (
                 data.memberships.map((m) => (
-                  <div
+                  <motion.div
                     key={m.id}
-                    className="rounded-2xl border border-hairline bg-white p-5 flex flex-wrap items-center justify-between gap-4"
+                    animate={
+                      shakeId === m.id ? { x: [...SHAKE_KEYFRAMES] } : { x: 0 }
+                    }
+                    transition={{ duration: 0.36, ease: EASE_CALM }}
+                    className={cn(
+                      "rounded-2xl border border-hairline bg-white p-5 flex flex-wrap items-center justify-between gap-4 transition-colors",
+                      highlightedId === m.id && "be-row-highlight"
+                    )}
                   >
-                    <div className="space-y-1 text-xs">
-                      <div className="flex items-center gap-2">
+                    <div className="space-y-1 text-xs min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-bold text-navy-900">
                           {m.membershipNumber}
                         </span>
@@ -1134,16 +1394,30 @@ export function AdminDashboardClient() {
                       )}
                     </div>
 
-                    {isOwner && m.cardId && m.status === "active" && (
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleReplaceLostCard(m.cardId!)}
-                        className="rounded-full border border-red-200 px-3.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                        onClick={() => setDetailMember(m)}
+                        className="rounded-full border border-hairline bg-ivory-50 px-3.5 py-1.5 text-[11px] font-semibold text-navy-900 hover:border-gold-500 transition-colors"
                       >
-                        Deactivate Lost Card &amp; Replace
+                        View Record
                       </button>
-                    )}
-                  </div>
+
+                      {isOwner && m.cardId && m.status === "active" && (
+                        <button
+                          type="button"
+                          disabled={busyKey === `replace_card:${m.cardId}`}
+                          onClick={() => handleReplaceLostCard(m.cardId!, m.id)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-red-200 px-3.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          {busyKey === `replace_card:${m.cardId}` && (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          )}
+                          Deactivate Lost Card &amp; Replace
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
                 ))
               )}
             </div>
@@ -1162,46 +1436,134 @@ export function AdminDashboardClient() {
               {data.referrals.length === 0 ? (
                 <p className="text-xs text-muted">No referrals submitted yet.</p>
               ) : (
-                data.referrals.map((r) => (
-                  <div
-                    key={r.id}
-                    className="rounded-[10px] border border-hairline p-3.5 text-xs space-y-2"
-                  >
-                    <div className="flex justify-between font-semibold">
-                      <span>
-                        {r.referrerName} ({r.referrerPhoneE164}) →{" "}
-                        {r.referredName} ({r.referredPhoneE164})
-                      </span>
-                      <span className="uppercase text-gold-700">{r.status}</span>
-                    </div>
-                    <p className="text-muted">
-                      First Visit: {r.firstVisitDate}{" "}
-                      {r.evidenceNote ? `· ${r.evidenceNote}` : ""}
-                    </p>
-                    {r.status === "pending" ? (
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleReviewReferral(r.id, "verified")}
-                          className="rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white"
-                        >
-                          Approve Paid Referral
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleReviewReferral(r.id, "rejected")}
-                          className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-semibold text-red-700"
-                        >
-                          Reject
-                        </button>
+                data.referrals.map((r) => {
+                  const isReviewing = referralReviewing?.id === r.id;
+                  const isBusy =
+                    busyKey === `referral:${r.id}:verified` ||
+                    busyKey === `referral:${r.id}:rejected`;
+                  return (
+                    <motion.div
+                      key={r.id}
+                      animate={
+                        shakeId === r.id ? { x: [...SHAKE_KEYFRAMES] } : { x: 0 }
+                      }
+                      transition={{ duration: 0.36, ease: EASE_CALM }}
+                      className={cn(
+                        "rounded-[10px] border border-hairline p-3.5 text-xs space-y-2 transition-colors",
+                        highlightedId === r.id && "be-row-highlight"
+                      )}
+                    >
+                      <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                        <span>
+                          {r.referrerName} ({r.referrerPhoneE164}) →{" "}
+                          {r.referredName} ({r.referredPhoneE164})
+                        </span>
+                        <span className="uppercase text-gold-700">{r.status}</span>
                       </div>
-                    ) : (
-                      <p className="text-[11px] text-muted">
-                        Reviewed by {r.reviewedByStaffName}: {r.reviewReason}
+                      <p className="text-muted">
+                        First Visit: {r.firstVisitDate}{" "}
+                        {r.evidenceNote ? `· ${r.evidenceNote}` : ""}
                       </p>
-                    )}
-                  </div>
-                ))
+                      {r.status === "pending" ? (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                setReferralReviewing({
+                                  id: r.id,
+                                  decision: "verified",
+                                  reason: "Verified paid first visit at till",
+                                })
+                              }
+                              className="rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                            >
+                              Approve Paid Referral
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                setReferralReviewing({
+                                  id: r.id,
+                                  decision: "rejected",
+                                  reason: "No matching paid visit found",
+                                })
+                              }
+                              className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </div>
+
+                          <AnimatePresence initial={false}>
+                            {isReviewing && referralReviewing && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{
+                                  duration: DURATION.adminPanel,
+                                  ease: EASE_CALM,
+                                }}
+                                className="overflow-hidden"
+                              >
+                                <div className="mt-2 rounded-[10px] border border-gold-500/40 bg-ivory-50 p-3 space-y-2">
+                                  <label className="block text-[11px] font-semibold text-navy-900">
+                                    Staff Audit Reason ({referralReviewing.decision}) *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={referralReviewing.reason}
+                                    onChange={(e) =>
+                                      setReferralReviewing({
+                                        ...referralReviewing,
+                                        reason: e.target.value,
+                                      })
+                                    }
+                                    className="w-full rounded-lg border border-hairline bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                  <div className="flex flex-wrap gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        handleReviewReferral(
+                                          r.id,
+                                          referralReviewing.decision,
+                                          referralReviewing.reason
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                                    >
+                                      {isBusy && (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      )}
+                                      Confirm {referralReviewing.decision}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => setReferralReviewing(null)}
+                                      className="rounded-full border border-hairline bg-white px-3 py-1 text-[11px] font-semibold text-muted"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-muted">
+                          Reviewed by {r.reviewedByStaffName}: {r.reviewReason}
+                        </p>
+                      )}
+                    </motion.div>
+                  );
+                })
               )}
             </div>
 
@@ -1306,33 +1668,64 @@ export function AdminDashboardClient() {
                       From: <strong>{f.customerName}</strong> ({f.customerContact}) · Category: {f.category}
                     </p>
 
-                    <div className="flex flex-wrap gap-2 pt-2 border-t border-hairline">
+                    <div
+                      className={cn(
+                        "flex flex-wrap items-center gap-2 pt-2 border-t border-hairline rounded-lg px-1 py-1 transition-colors",
+                        highlightedId === f.id && "be-row-highlight"
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setThreadFeedback(f)}
+                        className="rounded-full bg-navy-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-navy-800 transition-colors"
+                      >
+                        Open Thread ({f.notes.length})
+                      </button>
+
                       {(["in_review", "responded", "resolved"] as const).map(
-                        (st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() =>
-                              handleFeedbackAction({ feedbackId: f.id, status: st })
-                            }
-                            className="rounded-full border border-hairline px-3 py-1 text-[11px] font-semibold hover:border-navy-900"
-                          >
-                            Mark {st.replace("_", " ")}
-                          </button>
-                        )
+                        (st) => {
+                          const isBusy = busyKey === `feedback:${f.id}`;
+                          return (
+                            <button
+                              key={st}
+                              type="button"
+                              disabled={isBusy || f.status === st}
+                              onClick={() =>
+                                handleFeedbackAction({ feedbackId: f.id, status: st })
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50",
+                                f.status === st
+                                  ? "border-gold-500 bg-ivory-50 text-navy-900"
+                                  : "border-hairline hover:border-navy-900"
+                              )}
+                            >
+                              {isBusy && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              Mark {st.replace("_", " ")}
+                            </button>
+                          );
+                        }
                       )}
 
                       {isOwner && (
                         <button
                           type="button"
+                          disabled={
+                            busyKey === `feedback:${f.id}` || f.status === "closed"
+                          }
                           onClick={() =>
                             handleFeedbackAction({
                               feedbackId: f.id,
                               status: "closed",
                             })
                           }
-                          className="rounded-full border border-navy-900 px-3 py-1 text-[11px] font-semibold text-navy-900"
+                          className="inline-flex items-center gap-1 rounded-full border border-navy-900 px-3 py-1 text-[11px] font-semibold text-navy-900 disabled:opacity-50"
                         >
+                          {busyKey === `feedback:${f.id}` && (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          )}
                           Close / Archive (Owner Only)
                         </button>
                       )}
@@ -1342,6 +1735,7 @@ export function AdminDashboardClient() {
                         f.testimonialConsent && (
                           <button
                             type="button"
+                            disabled={busyKey === `feedback:${f.id}`}
                             onClick={() =>
                               handleFeedbackAction({
                                 feedbackId: f.id,
@@ -1349,12 +1743,15 @@ export function AdminDashboardClient() {
                               })
                             }
                             className={cn(
-                              "rounded-full px-3 py-1 text-[11px] font-semibold",
+                              "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold disabled:opacity-50",
                               f.testimonialPublished
                                 ? "bg-emerald-700 text-white"
                                 : "border border-gold-500 text-gold-700"
                             )}
                           >
+                            {busyKey === `feedback:${f.id}` && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
                             {f.testimonialPublished
                               ? "Published Testimonial (Click to Revoke)"
                               : "Publish as Public Testimonial"}
@@ -1380,29 +1777,63 @@ export function AdminDashboardClient() {
                   Club + Gift Revenue
                 </p>
                 <p className="mt-2 font-serif text-2xl font-bold text-navy-900">
-                  {formatNaira(
-                    data.reports.clubRevenueNgn + data.reports.giftRevenueNgn
-                  )}
+                  <CountUpNumber
+                    value={
+                      data.reports.clubRevenueNgn + data.reports.giftRevenueNgn
+                    }
+                    prefix="₦"
+                  />
                 </p>
               </div>
               <div className="rounded-2xl border border-hairline bg-white p-5">
                 <p className="text-xs text-muted">Member vs Walk-In Visits</p>
                 <p className="mt-2 text-sm font-bold text-navy-900">
-                  {formatNaira(data.reports.memberVisitRevenueNgn)} /{" "}
-                  {formatNaira(data.reports.walkInVisitRevenueNgn)}
+                  <CountUpNumber
+                    value={data.reports.memberVisitRevenueNgn}
+                    prefix="₦"
+                  />{" "}
+                  /{" "}
+                  <CountUpNumber
+                    value={data.reports.walkInVisitRevenueNgn}
+                    prefix="₦"
+                  />
                 </p>
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-ivory-100">
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.7, ease: EASE_GLASS }}
+                    style={{
+                      transformOrigin: "left",
+                      width: `${Math.max(
+                        8,
+                        Math.round(
+                          (data.reports.memberVisitRevenueNgn /
+                            Math.max(
+                              1,
+                              data.reports.memberVisitRevenueNgn +
+                                data.reports.walkInVisitRevenueNgn
+                            )) *
+                            100
+                        )
+                      )}%`,
+                    }}
+                    className="h-full rounded-full bg-gold-500"
+                  />
+                </div>
               </div>
               <div className="rounded-2xl border border-hairline bg-white p-5">
                 <p className="text-xs text-muted">Gift Cards Sold / Used</p>
                 <p className="mt-2 font-serif text-2xl font-bold text-navy-900">
-                  {data.reports.giftCardsSold} / {data.reports.giftCardsRedeemed}
+                  <CountUpNumber value={data.reports.giftCardsSold} /> /{" "}
+                  <CountUpNumber value={data.reports.giftCardsRedeemed} />
                 </p>
               </div>
               <div className="rounded-2xl border border-hairline bg-white p-5">
                 <p className="text-xs text-muted">Active Club / Renewals Due</p>
                 <p className="mt-2 font-serif text-2xl font-bold text-navy-900">
-                  {data.reports.activeClubMembers} /{" "}
-                  {data.reports.renewalsDueCount}
+                  <CountUpNumber value={data.reports.activeClubMembers} /> /{" "}
+                  <CountUpNumber value={data.reports.renewalsDueCount} />
                 </p>
               </div>
             </div>
@@ -1620,49 +2051,634 @@ export function AdminDashboardClient() {
             </div>
           </div>
         )}
+        </motion.div>
       </div>
 
-      {/* Full-Size Hairstyle Photo Lightbox (Sec 3) */}
-      {lightboxBooking && lightboxBooking.hairstyleSignedUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/85 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Full-size hairstyle photo"
-        >
-          <div className="max-w-2xl w-full rounded-2xl bg-white p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-hairline pb-3">
-              <div>
-                <p className="text-xs font-bold uppercase text-gold-700">
-                  {lightboxBooking.bookingRef} · {lightboxBooking.customerName}
-                </p>
-                <h3 className="font-serif text-lg font-semibold text-navy-900">
-                  {lightboxBooking.hairstyleName || lightboxBooking.serviceNameSnapshot}
-                </h3>
+      {/* Booking Detail Drawer */}
+      <AnimatePresence>
+        {detailBooking && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.adminPanel, ease: EASE_CALM }}
+            className="fixed inset-0 z-50 flex justify-end bg-navy-950/55 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Booking details for ${detailBooking.bookingRef}`}
+            onClick={() => setDetailBooking(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, x: 24 }}
+              animate={{ opacity: 1, scale: 1, x: 0 }}
+              exit={{ opacity: 0, scale: 0.97, x: 24 }}
+              transition={{ duration: DURATION.modalScale, ease: EASE_GLASS }}
+              onClick={(e) => e.stopPropagation()}
+              className="h-full w-full max-w-lg overflow-y-auto bg-white p-6 shadow-2xl space-y-5"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-hairline pb-4">
+                <div>
+                  <p className="font-mono text-xs font-bold text-gold-700">
+                    {detailBooking.bookingRef}
+                  </p>
+                  <h3 className="mt-1 font-serif text-2xl font-semibold text-navy-900">
+                    {detailBooking.customerName}
+                  </h3>
+                  <p className="text-xs text-muted">
+                    {detailBooking.customerPhoneE164}
+                    {detailBooking.customerEmail
+                      ? ` · ${detailBooking.customerEmail}`
+                      : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailBooking(null)}
+                  aria-label="Close booking details"
+                  className="rounded-full border border-hairline p-2 text-navy-900 hover:bg-ivory-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setLightboxBooking(null)}
-                className="rounded-full border border-hairline p-2 hover:bg-ivory-100"
-                aria-label="Close full-size preview"
+
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-hairline bg-ivory-50 p-4 text-xs">
+                <div>
+                  <span className="text-muted block">Service</span>
+                  <strong className="text-navy-900">
+                    {detailBooking.serviceNameSnapshot}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Status</span>
+                  <strong className="uppercase text-gold-700">
+                    {detailBooking.status}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Scheduled Time</span>
+                  <strong className="text-navy-900">
+                    {formatLagosDateTime(detailBooking.scheduledStart)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Rate</span>
+                  <strong className="text-navy-900">
+                    {formatNaira(
+                      detailBooking.priceChargedNgn,
+                      detailBooking.isFromPriceSnapshot
+                    )}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Specialist</span>
+                  <strong className="text-navy-900">
+                    {detailBooking.assignedStaffName ?? "Assigned at Salon"}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Price Tier</span>
+                  <strong className="text-navy-900 capitalize">
+                    {detailBooking.priceCategory.replaceAll("_", " ")}
+                  </strong>
+                </div>
+              </div>
+
+              {(detailBooking.hairstyleName ||
+                detailBooking.hairstyleDescription ||
+                detailBooking.hairstyleSignedUrl) && (
+                <div className="rounded-xl border border-hairline p-4 space-y-3">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-gold-700">
+                    Hairstyle Brief &amp; Reference Photo
+                  </p>
+                  {detailBooking.hairstyleName && (
+                    <p className="text-sm font-semibold text-navy-900">
+                      {detailBooking.hairstyleName}
+                    </p>
+                  )}
+                  {detailBooking.hairstyleDescription && (
+                    <p className="text-xs leading-relaxed text-muted">
+                      {detailBooking.hairstyleDescription}
+                    </p>
+                  )}
+                  {detailBooking.hairstyleSignedUrl && (
+                    <div className="space-y-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={detailBooking.hairstyleSignedUrl}
+                        alt={
+                          detailBooking.hairstyleName ||
+                          "Booking hairstyle reference"
+                        }
+                        className="max-h-56 w-full rounded-xl bg-navy-950/5 object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setLightboxBooking(detailBooking)}
+                        className="rounded-full border border-hairline px-3.5 py-1.5 text-[11px] font-semibold text-navy-900 hover:border-gold-500"
+                      >
+                        Open Full-Size Photo Lightbox
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {detailBooking.notes && (
+                <div className="rounded-xl border border-hairline p-4 text-xs">
+                  <p className="font-semibold text-navy-900">Booking Notes</p>
+                  <p className="mt-1 text-muted">{detailBooking.notes}</p>
+                </div>
+              )}
+
+              <div className="border-t border-hairline pt-4 space-y-2">
+                <p className="text-xs font-semibold text-navy-900">
+                  Update Appointment Status
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      "booked",
+                      "arrived",
+                      "completed",
+                      "cancelled",
+                      "no_show",
+                    ] as const
+                  ).map((st) => {
+                    const isOpBusy =
+                      busyKey === `booking:${detailBooking.id}:${st}`;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={isOpBusy || detailBooking.status === st}
+                        onClick={() =>
+                          handleBookingStatus(detailBooking.id, st)
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase transition-colors",
+                          detailBooking.status === st
+                            ? "bg-navy-900 text-gold-400"
+                            : "border border-hairline text-navy-900 hover:border-gold-500"
+                        )}
+                      >
+                        {isOpBusy && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
+                        {st.replace("_", " ")}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Member Record Modal */}
+      <AnimatePresence>
+        {detailMember && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.adminPanel, ease: EASE_CALM }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Member record for ${detailMember.fullName}`}
+            onClick={() => setDetailMember(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: DURATION.modalScale, ease: EASE_GLASS }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-5"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-hairline pb-4">
+                <div>
+                  <span className="inline-block rounded-full bg-navy-900 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-gold-400">
+                    {detailMember.membershipNumber} · {detailMember.status}
+                  </span>
+                  <h3 className="mt-2 font-serif text-2xl font-semibold text-navy-900">
+                    {detailMember.fullName}
+                  </h3>
+                  <p className="text-xs text-muted">
+                    {detailMember.phoneE164} · {detailMember.email}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailMember(null)}
+                  aria-label="Close member record"
+                  className="rounded-full border border-hairline p-2 text-navy-900 hover:bg-ivory-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-hairline bg-ivory-50 p-4 text-xs">
+                <div>
+                  <span className="text-muted block">Plan &amp; Scope</span>
+                  <strong className="text-navy-900">
+                    {detailMember.tierName} ({detailMember.membershipType})
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Enrolment Channel</span>
+                  <strong className="text-navy-900 uppercase">
+                    {detailMember.enrolledVia}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Print &amp; Delivery</span>
+                  <strong className="text-navy-900">
+                    {detailMember.printFulfilmentStatus.replaceAll("_", " ")} (
+                    {detailMember.deliveryMethod})
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-muted block">Expiry</span>
+                  <strong className="text-navy-900">
+                    {detailMember.expiresAt
+                      ? formatLagosDate(detailMember.expiresAt)
+                      : "Pending activation"}
+                  </strong>
+                </div>
+                {detailMember.deliveryAddress && (
+                  <div className="col-span-2">
+                    <span className="text-muted block">Delivery Address</span>
+                    <strong className="text-navy-900">
+                      {detailMember.deliveryAddress}
+                    </strong>
+                  </div>
+                )}
+                {detailMember.personalClipperIncluded && (
+                  <div className="col-span-2">
+                    <span className="text-muted block">
+                      Personal Clipper Storage
+                    </span>
+                    <strong className="text-navy-900">
+                      {detailMember.clipperStorageStatus ??
+                        "Included — tagged at station"}
+                    </strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-navy-900">
+                  Covered Members ({detailMember.members.length})
+                </p>
+                {detailMember.members.length === 0 ? (
+                  <p className="text-xs text-muted">Primary holder only.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {detailMember.members.map((sub) => (
+                      <div
+                        key={sub.id}
+                        className="flex items-center justify-between rounded-lg border border-hairline px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-navy-900">
+                          {sub.fullName}{" "}
+                          <span className="text-muted">({sub.relationship})</span>
+                        </span>
+                        <span className="text-[11px] text-muted">
+                          {sub.isMinor ? "Minor" : sub.phoneE164 || "Adult"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {isOwner &&
+                detailMember.cardId &&
+                detailMember.status === "active" && (
+                  <div className="border-t border-hairline pt-4">
+                    <button
+                      type="button"
+                      disabled={busyKey === `replace_card:${detailMember.cardId}`}
+                      onClick={() =>
+                        handleReplaceLostCard(
+                          detailMember.cardId!,
+                          detailMember.id
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full border border-red-200 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      {busyKey === `replace_card:${detailMember.cardId}` && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      Deactivate Lost Card &amp; Issue Replacement QR
+                    </button>
+                  </div>
+                )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Complaint & Feedback Thread Drawer */}
+      <AnimatePresence>
+        {threadFeedback && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.adminPanel, ease: EASE_CALM }}
+            className="fixed inset-0 z-50 flex justify-end bg-navy-950/55 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Feedback thread ${threadFeedback.referenceCode}`}
+            onClick={() => setThreadFeedback(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, x: 24 }}
+              animate={{ opacity: 1, scale: 1, x: 0 }}
+              exit={{ opacity: 0, scale: 0.97, x: 24 }}
+              transition={{ duration: DURATION.modalScale, ease: EASE_GLASS }}
+              onClick={(e) => e.stopPropagation()}
+              className="h-full w-full max-w-lg overflow-y-auto bg-white p-6 shadow-2xl space-y-5"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-hairline pb-4">
+                <div>
+                  <p className="font-mono text-xs font-bold text-gold-700">
+                    {threadFeedback.referenceCode} ·{" "}
+                    {threadFeedback.type.replace("_", " ")}
+                  </p>
+                  <h3 className="mt-1 font-serif text-2xl font-semibold text-navy-900">
+                    {threadFeedback.isAnonymous
+                      ? "Anonymous Submission"
+                      : threadFeedback.customerName}
+                  </h3>
+                  {!threadFeedback.isAnonymous && (
+                    <p className="text-xs text-muted">
+                      {threadFeedback.customerContact}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setThreadFeedback(null)}
+                  aria-label="Close complaint thread"
+                  className="rounded-full border border-hairline p-2 text-navy-900 hover:bg-ivory-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-hairline bg-ivory-50 p-4 space-y-2 text-xs">
+                <div className="flex flex-wrap justify-between gap-2 text-[11px] font-semibold uppercase text-gold-700">
+                  <span>{threadFeedback.category}</span>
+                  <span>Rating {threadFeedback.rating}/5</span>
+                </div>
+                <p className="text-sm leading-relaxed text-navy-900">
+                  {threadFeedback.message}
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                <div>
+                  <label className="block font-semibold text-navy-900 mb-1">
+                    Assigned Staff
+                  </label>
+                  <select
+                    value={threadFeedback.assignedStaffId ?? ""}
+                    disabled={busyKey === `feedback:${threadFeedback.id}`}
+                    onChange={(e) =>
+                      handleFeedbackAction({
+                        feedbackId: threadFeedback.id,
+                        assignedStaffId: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-[10px] border border-hairline bg-white px-3 py-2 text-xs"
+                  >
+                    <option value="">Unassigned</option>
+                    {INITIAL_STAFF.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-navy-900 mb-1">
+                    Workflow Status
+                  </label>
+                  <select
+                    value={threadFeedback.status}
+                    disabled={busyKey === `feedback:${threadFeedback.id}`}
+                    onChange={(e) =>
+                      handleFeedbackAction({
+                        feedbackId: threadFeedback.id,
+                        status: e.target.value as FeedbackRecord["status"],
+                      })
+                    }
+                    className="w-full rounded-[10px] border border-hairline bg-white px-3 py-2 text-xs capitalize"
+                  >
+                    {(
+                      ["new", "in_review", "responded", "resolved", "closed"] as const
+                    ).map((st) => (
+                      <option key={st} value={st}>
+                        {st.replace("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold text-navy-900">
+                  Case Thread &amp; Audit Notes ({threadFeedback.notes.length})
+                </p>
+                {threadFeedback.notes.length === 0 ? (
+                  <p className="text-xs text-muted">
+                    No staff notes or client replies logged yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {threadFeedback.notes.map((n) => (
+                      <div
+                        key={n.id}
+                        className={cn(
+                          "rounded-xl border p-3 text-xs space-y-1",
+                          n.isInternal
+                            ? "border-gold-500/35 bg-ivory-50"
+                            : "border-hairline bg-white"
+                        )}
+                      >
+                        <div className="flex justify-between gap-2 text-[11px] font-semibold">
+                          <span className="text-navy-900">
+                            {n.authorStaffName}
+                          </span>
+                          <span className="text-gold-700 uppercase">
+                            {n.isInternal ? "Internal Note" : "Response"}
+                          </span>
+                        </div>
+                        <p className="text-navy-900 leading-relaxed">
+                          {n.body}
+                        </p>
+                        <p className="text-[10px] text-muted">
+                          {formatLagosDateTime(n.createdAt)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!threadNoteText.trim()) return;
+                  handleFeedbackAction({
+                    feedbackId: threadFeedback.id,
+                    noteBody: threadNoteText.trim(),
+                    isInternalNote: threadNoteInternal,
+                    status:
+                      !threadNoteInternal && threadFeedback.status === "new"
+                        ? "responded"
+                        : undefined,
+                  });
+                }}
+                className="border-t border-hairline pt-4 space-y-3"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={lightboxBooking.hairstyleSignedUrl}
-              alt="Full-size customer hairstyle inspiration"
-              className="max-h-[70vh] w-full rounded-[10px] object-contain bg-navy-950"
-            />
-            {lightboxBooking.hairstyleDescription && (
-              <p className="text-xs text-muted">
-                <strong>Customer Notes:</strong> {lightboxBooking.hairstyleDescription}
-              </p>
+                <textarea
+                  rows={3}
+                  value={threadNoteText}
+                  onChange={(e) => setThreadNoteText(e.target.value)}
+                  placeholder="Write an investigation note or customer resolution reply..."
+                  className="w-full rounded-xl border border-hairline p-3 text-xs"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs text-muted cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={threadNoteInternal}
+                      onChange={(e) => setThreadNoteInternal(e.target.checked)}
+                      className="rounded border-hairline"
+                    />
+                    Internal staff note only
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={
+                      !threadNoteText.trim() ||
+                      busyKey === `feedback:${threadFeedback.id}`
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+                  >
+                    {busyKey === `feedback:${threadFeedback.id}` && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Save to Thread
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Full-Size Hairstyle Photo Lightbox (Sec 3) */}
+      <AnimatePresence>
+        {lightboxBooking && lightboxBooking.hairstyleSignedUrl && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.adminPanel, ease: EASE_CALM }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/85 p-4 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full-size hairstyle photo"
+            onClick={() => setLightboxBooking(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: DURATION.modalScale, ease: EASE_GLASS }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-2xl w-full rounded-2xl bg-white p-5 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-hairline pb-3">
+                <div>
+                  <p className="text-xs font-bold uppercase text-gold-700">
+                    {lightboxBooking.bookingRef} · {lightboxBooking.customerName}
+                  </p>
+                  <h3 className="font-serif text-lg font-semibold text-navy-900">
+                    {lightboxBooking.hairstyleName || lightboxBooking.serviceNameSnapshot}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxBooking(null)}
+                  className="rounded-full border border-hairline p-2 hover:bg-ivory-100"
+                  aria-label="Close full-size preview"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={lightboxBooking.hairstyleSignedUrl}
+                alt="Full-size customer hairstyle inspiration"
+                className="max-h-[70vh] w-full rounded-[10px] object-contain bg-navy-950"
+              />
+              {lightboxBooking.hairstyleDescription && (
+                <p className="text-xs text-muted">
+                  <strong>Customer Notes:</strong> {lightboxBooking.hairstyleDescription}
+                </p>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Calm Gliding Toast Notification */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast}
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            animate={
+              toastVariant === "error"
+                ? { opacity: 1, y: 0, scale: 1, x: [...SHAKE_KEYFRAMES] }
+                : { opacity: 1, y: 0, scale: 1 }
+            }
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: DURATION.toastSlide, ease: EASE_GLASS }}
+            className={cn(
+              "fixed bottom-5 right-4 sm:right-6 z-50 flex max-w-sm items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg",
+              toastVariant === "error"
+                ? "border-red-300 bg-white text-red-800"
+                : "border-gold-500/50 bg-navy-900 text-white"
             )}
-          </div>
-        </div>
-      )}
+          >
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast("")}
+              aria-label="Dismiss notification"
+              className="rounded-full p-1 hover:bg-white/10"
+            >
+              <X
+                className={cn(
+                  "h-3.5 w-3.5",
+                  toastVariant === "error" ? "text-red-700" : "text-gold-400"
+                )}
+              />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

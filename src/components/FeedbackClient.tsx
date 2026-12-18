@@ -1,13 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "./motion/useHydratedReducedMotion";
 import {
-  CheckCircle2,
   Loader2,
   MessageSquareWarning,
   Shield,
   Star,
 } from "lucide-react";
+import { CelebrationCheck } from "@/components/motion/GlassPrimitives";
+import { DURATION, EASE_GLASS, SHAKE_KEYFRAMES } from "@/lib/motion";
 import type { FeedbackRecord, StaffProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +26,7 @@ const CATEGORIES = [
 ];
 
 export function FeedbackClient({ staff }: { staff: StaffProfile[] }) {
+  const prefersReduced = useHydratedReducedMotion();
   const [type, setType] = useState<"complaint" | "positive_remark">("complaint");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -83,9 +87,14 @@ export function FeedbackClient({ staff }: { staff: StaffProfile[] }) {
 
   if (created) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-hairline bg-white p-8 shadow-sm">
-        <div className="flex items-center gap-3 text-emerald-700">
-          <CheckCircle2 className="h-7 w-7" />
+      <motion.div
+        initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+        className="mx-auto max-w-xl rounded-2xl border border-hairline bg-white p-8 shadow-sm"
+      >
+        <div className="flex items-center gap-4">
+          <CelebrationCheck />
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-gold-700">
               Acknowledgement Logged
@@ -121,7 +130,7 @@ export function FeedbackClient({ staff }: { staff: StaffProfile[] }) {
         >
           Submit Another Entry
         </button>
-      </div>
+      </motion.div>
     );
   }
 
@@ -318,9 +327,14 @@ export function FeedbackClient({ staff }: { staff: StaffProfile[] }) {
         )}
 
         {error && (
-          <div className="rounded-[10px] bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+          <motion.div
+            initial={prefersReduced ? false : { x: 0 }}
+            animate={prefersReduced ? undefined : { x: SHAKE_KEYFRAMES }}
+            transition={{ duration: 0.36 }}
+            className="rounded-[10px] bg-red-50 border border-red-200 p-3 text-xs text-red-700"
+          >
             {error}
-          </div>
+          </motion.div>
         )}
 
         <button

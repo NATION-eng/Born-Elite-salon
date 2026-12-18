@@ -13,6 +13,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { QrCodeDisplay } from "@/components/QrCodeDisplay";
+import { AnimatePresence, motion } from "framer-motion";
+import { DURATION, EASE_CALM, EASE_GLASS, SHAKE_KEYFRAMES } from "@/lib/motion";
 import type {
   BookingRecord,
   CardRecord,
@@ -129,8 +131,14 @@ export default function CustomerAccountPage() {
 
   if (loading) {
     return (
-      <div className="bg-ivory-50 min-h-screen py-16 flex items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-navy-900" />
+      <div className="bg-ivory-50 min-h-screen py-14 px-4">
+        <div className="mx-auto max-w-6xl space-y-6" aria-busy="true">
+          <div className="h-8 w-56 rounded-lg bg-navy-900/10 animate-pulse motion-reduce:animate-none" />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="h-56 rounded-2xl border border-hairline bg-white animate-pulse motion-reduce:animate-none" />
+            <div className="h-56 rounded-2xl border border-hairline bg-white animate-pulse motion-reduce:animate-none" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -138,7 +146,12 @@ export default function CustomerAccountPage() {
   if (!portal?.authenticated) {
     return (
       <div className="bg-ivory-50 min-h-screen py-14 px-4">
-        <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-white p-6 sm:p-8 shadow-sm">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+          className="mx-auto max-w-md rounded-2xl border border-hairline bg-white p-6 sm:p-8 shadow-sm"
+        >
           <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
             <ShieldCheck className="h-4 w-4" />
             Verified Phone OTP Sign-In (C-09)
@@ -150,72 +163,110 @@ export default function CustomerAccountPage() {
             For your privacy, viewing digital Club ID cards, loyalty stamps, gift vouchers, and complaints requires verified phone OTP authentication.
           </p>
 
-          {!otpSent ? (
-            <form onSubmit={requestOtp} className="mt-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-navy-900">
-                  Phone Number *
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0814 874 1382"
-                  className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              {authError && (
-                <p className="text-xs text-red-700 font-medium">{authError}</p>
-              )}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+          <AnimatePresence mode="wait">
+            {!otpSent ? (
+              <motion.form
+                key="otp-request"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 10 }}
+                transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+                onSubmit={requestOtp}
+                className="mt-6 space-y-4"
               >
-                {submitting ? "Sending Code..." : "Send OTP Verification Code"}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={verifyOtp} className="mt-6 space-y-4">
-              {stagingHint && (
-                <div className="rounded-[10px] bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                  {stagingHint}
+                <div>
+                  <label className="block text-xs font-semibold text-navy-900">
+                    Phone Number *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0814 874 1382"
+                    className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm"
+                  />
                 </div>
-              )}
-              <div>
-                <label className="block text-xs font-semibold text-navy-900">
-                  Enter 6-Digit OTP *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="246810"
-                  className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm font-mono tracking-widest"
-                />
-              </div>
-              {authError && (
-                <p className="text-xs text-red-700 font-medium">{authError}</p>
-              )}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+                {authError && (
+                  <motion.p
+                    key={authError}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, x: [...SHAKE_KEYFRAMES] }}
+                    transition={{ duration: 0.36, ease: EASE_CALM }}
+                    role="alert"
+                    className="text-xs text-red-700 font-medium"
+                  >
+                    {authError}
+                  </motion.p>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+                >
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {submitting ? "Sending Code..." : "Send OTP Verification Code"}
+                </button>
+              </motion.form>
+            ) : (
+              <motion.form
+                key="otp-verify"
+                initial={{ opacity: 0, x: 14 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -14 }}
+                transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+                onSubmit={verifyOtp}
+                className="mt-6 space-y-4"
               >
-                {submitting ? "Verifying..." : "Verify & Open My Account"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOtpSent(false)}
-                className="w-full text-xs text-muted hover:text-navy-900"
-              >
-                Use a different phone number
-              </button>
-            </form>
-          )}
-        </div>
+                {stagingHint && (
+                  <div className="rounded-[10px] bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                    {stagingHint}
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-navy-900">
+                    Enter 6-Digit OTP *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value)}
+                    placeholder="246810"
+                    className="mt-1 w-full rounded-[10px] border border-hairline px-3.5 py-2.5 text-sm font-mono tracking-widest"
+                  />
+                </div>
+                {authError && (
+                  <motion.p
+                    key={authError}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, x: [...SHAKE_KEYFRAMES] }}
+                    transition={{ duration: 0.36, ease: EASE_CALM }}
+                    role="alert"
+                    className="text-xs text-red-700 font-medium"
+                  >
+                    {authError}
+                  </motion.p>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+                >
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {submitting ? "Verifying..." : "Verify & Open My Account"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOtpSent(false)}
+                  className="w-full text-xs text-muted hover:text-navy-900"
+                >
+                  Use a different phone number
+                </button>
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </motion.div>
       </div>
     );
   }
@@ -267,7 +318,7 @@ export default function CustomerAccountPage() {
               activeClubCards.map((card) => (
                 <div
                   key={card.id}
-                  className="rounded-2xl bg-navy-900 p-5 text-white flex flex-wrap items-center justify-between gap-4"
+                  className="relative overflow-hidden rounded-2xl bg-navy-900 p-5 text-white flex flex-wrap items-center justify-between gap-4 border border-gold-500/35 be-card-shine be-lift"
                 >
                   <div className="space-y-1 text-xs">
                     <span className="rounded-full bg-gold-500 px-2.5 py-0.5 text-[10px] font-bold uppercase text-navy-950">
@@ -308,14 +359,26 @@ export default function CustomerAccountPage() {
                   </p>
                   <p className="font-mono text-muted">{portal.loyalty.cardNumber}</p>
                   {portal.loyalty.halfPriceRewardReady && (
-                    <p className="text-emerald-700 font-bold">
-                      Half-Price Reward Ready!
-                    </p>
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-emerald-800 font-bold"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                      <span>Half-Price Reward Ready!</span>
+                    </motion.div>
                   )}
                   {portal.loyalty.freeServiceRewardReady && (
-                    <p className="text-emerald-700 font-bold">
-                      Free Service Reward Ready!
-                    </p>
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-emerald-800 font-bold"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                      <span>Free Service Reward Ready!</span>
+                    </motion.div>
                   )}
                   <p className="text-muted">
                     Verified referrals logged:{" "}

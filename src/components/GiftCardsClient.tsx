@@ -1,14 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "./motion/useHydratedReducedMotion";
 import {
-  CheckCircle2,
   Gift,
   Loader2,
   ShieldCheck,
 } from "lucide-react";
+import { CelebrationCheck } from "@/components/motion/GlassPrimitives";
 import type { CatalogueItem } from "@/lib/catalogue";
 import { GATE0_DEFAULTS, BRAND } from "@/lib/config";
+import { DURATION, EASE_GLASS, SHAKE_KEYFRAMES } from "@/lib/motion";
 import type { CardRecord } from "@/lib/types";
 import { QrCodeDisplay } from "./QrCodeDisplay";
 import { BrandLogo } from "./BrandLogo";
@@ -21,6 +24,7 @@ export function GiftCardsClient({
   services: CatalogueItem[];
   verifyRef?: string;
 }) {
+  const prefersReduced = useHydratedReducedMotion();
   const [mode, setMode] = useState<"amount" | "service">("amount");
   const [amountNgn, setAmountNgn] = useState<number>(20000);
   const [serviceId, setServiceId] = useState<string>(services[0]?.id ?? "");
@@ -128,15 +132,25 @@ export function GiftCardsClient({
       )}
 
       {issuedCard && (
-        <div className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-sm">
-          <div className="flex items-center gap-2 text-emerald-700">
-            <CheckCircle2 className="h-6 w-6" />
-            <h2 className="font-serif text-2xl font-semibold text-navy-900">
-              Gift Card Active &amp; Ready
-            </h2>
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+          className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-sm"
+        >
+          <div className="flex items-center gap-4">
+            <CelebrationCheck />
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-gold-700">
+                Paystack Confirmed
+              </p>
+              <h2 className="font-serif text-2xl font-semibold text-navy-900">
+                Gift Card Active &amp; Ready
+              </h2>
+            </div>
           </div>
 
-          <div className="mt-6 rounded-2xl bg-navy-900 p-6 text-white border border-gold-500/50 grid gap-6 md:grid-cols-12 items-center">
+          <div className="mt-6 rounded-2xl bg-navy-900 be-card-shine p-6 text-white border border-gold-500/50 grid gap-6 md:grid-cols-12 items-center">
             <div className="md:col-span-8 space-y-3">
               <BrandLogo variant="on-dark" size="sm" showTagline />
               <div>
@@ -179,7 +193,7 @@ export function GiftCardsClient({
               />
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       <form
@@ -382,9 +396,14 @@ export function GiftCardsClient({
 
           <div className="mt-6 space-y-3">
             {error && (
-              <div className="rounded-[10px] bg-red-950/70 border border-red-400/50 p-3 text-xs text-red-200">
+              <motion.div
+                initial={prefersReduced ? false : { x: 0 }}
+                animate={prefersReduced ? undefined : { x: SHAKE_KEYFRAMES }}
+                transition={{ duration: 0.36 }}
+                className="rounded-[10px] bg-red-950/70 border border-red-400/50 p-3 text-xs text-red-200"
+              >
                 {error}
-              </div>
+              </motion.div>
             )}
             <button
               type="submit"

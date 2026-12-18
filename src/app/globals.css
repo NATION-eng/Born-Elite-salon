@@ -18,7 +18,8 @@
   --be-radius-card: 16px;
   --be-radius-control: 10px;
   --be-radius-pill: 9999px;
-  --be-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --be-ease-glass: cubic-bezier(0.16, 1, 0.3, 1);
+  --be-ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
@@ -38,8 +39,27 @@
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 }
 
+/* Lenis smooth glass scrolling hooks */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
 html {
-  scroll-behavior: smooth;
+  background-color: var(--be-navy-950);
+  overflow-x: clip;
 }
 
 body {
@@ -47,17 +67,85 @@ body {
   color: var(--be-ink);
   font-family: var(--font-sans);
   line-height: 1.6;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Editorial button & card transitions (max 2-4px lift, zero glow) */
+/* Editorial button & card transitions (2-4px lift max, soft shadow deepening, zero neon glow) */
 .be-lift {
-  transition: transform 240ms var(--be-ease), background-color 240ms var(--be-ease),
-    border-color 240ms var(--be-ease), color 240ms var(--be-ease);
+  transition: transform 280ms var(--be-ease-glass),
+    box-shadow 280ms var(--be-ease-glass),
+    background-color 240ms var(--be-ease-calm),
+    border-color 240ms var(--be-ease-calm),
+    color 240ms var(--be-ease-calm);
 }
 
 .be-lift:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px -12px rgba(8, 22, 41, 0.22);
+}
+
+/* 3D Club ID Card flip helpers */
+.be-perspective {
+  perspective: 1200px;
+}
+
+.be-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.be-backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Subtle metallic brushed-gold card sheen */
+.be-card-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.be-card-shine::after {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(
+    112deg,
+    transparent 38%,
+    rgba(217, 182, 95, 0.14) 48%,
+    rgba(255, 255, 255, 0.12) 50%,
+    transparent 62%
+  );
+  transform: translateX(-60%);
+  transition: transform 750ms var(--be-ease-glass);
+  pointer-events: none;
+}
+
+.be-card-shine:hover::after {
+  transform: translateX(60%);
+}
+
+/* Admin optimistic row flash highlight (calm, fades gently) */
+@keyframes beRowPulse {
+  0% {
+    background-color: rgba(200, 162, 74, 0.18);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.be-row-highlight {
+  animation: beRowPulse 1.4s var(--be-ease-calm) forwards;
+}
+
+/* Hide scrollbars cleanly on touch swipe tracks */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -65,9 +153,12 @@ body {
     scroll-behavior: auto;
   }
   .be-lift,
-  .be-lift:hover {
-    transition: none;
-    transform: none;
+  .be-lift:hover,
+  .be-card-shine::after,
+  .be-row-highlight {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
   }
 }
 

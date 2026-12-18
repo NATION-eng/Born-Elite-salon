@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import {
   ArrowUpRight,
   Clock,
@@ -11,12 +12,17 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
+  CountUpNumber,
+  LineReveal,
+} from "@/components/motion/GlassPrimitives";
+import {
   BOOKING_CATEGORIES,
   type BookingCategory,
   type CatalogueItem,
 } from "@/lib/catalogue";
+import { DURATION, EASE_CALM, EASE_GLASS } from "@/lib/motion";
 import { useCart } from "./CartProvider";
-import { cn, formatNaira } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 type TabId = BookingCategory | "product";
 
@@ -91,10 +97,7 @@ export function HomeCatalogueExplorer({
   }, [itemsForTab, activeSubcategory, search]);
 
   return (
-    <section
-      id="services"
-      className="bg-ivory-50 py-20 border-t border-hairline"
-    >
+    <section id="services" className="bg-ivory-50 py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
@@ -102,7 +105,7 @@ export function HomeCatalogueExplorer({
               Complete Service &amp; Price Menu
             </p>
             <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
-              Select Any Service to Book Immediately
+              <LineReveal>Select Any Service to Book Immediately</LineReveal>
             </h2>
             <p className="mt-3 text-sm text-muted sm:text-base">
               Browse male grooming, female hair and braiding, kids care, spa &amp; body treatments, and salon products. Clicking any service pre-fills your booking with that exact service and Naira price.
@@ -117,12 +120,12 @@ export function HomeCatalogueExplorer({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search braids, shave, acrylic, massage..."
               aria-label="Search services and products"
-              className="w-full rounded-full border border-hairline bg-white py-3 pl-10 pr-4 text-sm text-navy-900 placeholder:text-muted/70 focus:border-gold-500 focus:outline-none"
+              className="w-full rounded-full border border-hairline bg-white py-3 pl-10 pr-4 text-sm text-navy-900 placeholder:text-muted/70 transition-colors focus:border-gold-500 focus:outline-none"
             />
           </div>
         </div>
 
-        {/* Category Filter Pills (Male / Female / Kids / Spa & Body / Products) */}
+        {/* Category Filter Pills with smooth shared `layoutId` pill slide */}
         <div
           role="tablist"
           aria-label="Service categories"
@@ -142,16 +145,23 @@ export function HomeCatalogueExplorer({
                   setActiveSubcategory("All");
                 }}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-all",
+                  "relative inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors",
                   active
-                    ? "bg-navy-900 text-white shadow-sm"
+                    ? "text-white"
                     : "bg-white text-navy-900 border border-hairline hover:border-gold-500"
                 )}
               >
-                <span>{cat.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="be-cat-pill"
+                    transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+                    className="absolute inset-0 rounded-full bg-navy-900 shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{cat.label}</span>
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-[11px]",
+                    "relative z-10 rounded-full px-2 py-0.5 text-[11px]",
                     active
                       ? "bg-gold-500 text-navy-950 font-bold"
                       : "bg-ivory-100 text-muted"
@@ -173,16 +183,23 @@ export function HomeCatalogueExplorer({
               setActiveSubcategory("All");
             }}
             className={cn(
-              "inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-all",
+              "relative inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors",
               activeTab === "product" && search.trim().length === 0
-                ? "bg-navy-900 text-white shadow-sm"
+                ? "text-white"
                 : "bg-white text-navy-900 border border-hairline hover:border-gold-500"
             )}
           >
-            <span>Salon Products</span>
+            {activeTab === "product" && search.trim().length === 0 && (
+              <motion.span
+                layoutId="be-cat-pill"
+                transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
+                className="absolute inset-0 rounded-full bg-navy-900 shadow-sm"
+              />
+            )}
+            <span className="relative z-10">Salon Products</span>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[11px]",
+                "relative z-10 rounded-full px-2 py-0.5 text-[11px]",
                 activeTab === "product" && search.trim().length === 0
                   ? "bg-gold-500 text-navy-950 font-bold"
                   : "bg-ivory-100 text-muted"
@@ -225,7 +242,13 @@ export function HomeCatalogueExplorer({
             </p>
           </div>
         ) : (
-          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.div
+            key={`${activeTab}:${activeSubcategory}:${search.trim() ? "q" : "all"}`}
+            initial={{ opacity: 0.6, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: EASE_CALM }}
+            className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          >
             {visibleItems.map((item) => {
               const targetCategory =
                 item.type === "service"
@@ -259,7 +282,11 @@ export function HomeCatalogueExplorer({
                     <div className="mt-4 flex items-center justify-between pt-3 border-t border-hairline/70">
                       <div>
                         <span className="text-base font-bold text-navy-900">
-                          {formatNaira(item.priceNgn)}
+                          <CountUpNumber
+                            value={item.priceNgn}
+                            prefix="₦"
+                            durationMs={600}
+                          />
                         </span>
                         {item.priceUnit && (
                           <span className="ml-1 text-xs text-muted">
@@ -271,7 +298,7 @@ export function HomeCatalogueExplorer({
                         <button
                           type="button"
                           onClick={() => addItem(item)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-navy-800"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3.5 py-1.5 text-xs font-semibold text-white be-lift hover:bg-navy-800"
                         >
                           <Plus className="h-3.5 w-3.5 text-gold-400" />
                           Add to Bag
@@ -327,17 +354,22 @@ export function HomeCatalogueExplorer({
 
                   <div className="mt-4 flex items-center justify-between pt-3 border-t border-hairline/70">
                     <span className="text-base font-bold text-navy-900">
-                      {formatNaira(item.priceNgn, item.isFromPrice)}
+                      {item.isFromPrice ? "from " : ""}
+                      <CountUpNumber
+                        value={item.priceNgn}
+                        prefix="₦"
+                        durationMs={600}
+                      />
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy-900 group-hover:text-gold-700">
                       Book Service
-                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </span>
                   </div>
                 </Link>
               );
             })}
-          </div>
+          </motion.div>
         )}
       </div>
     </section>
