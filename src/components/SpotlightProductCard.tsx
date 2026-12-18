@@ -19,29 +19,29 @@ export function SpotlightProductCard({ item }: { item: CatalogueItem }) {
   };
 
   return (
-    <div className="w-full max-w-[290px] rounded-2xl bg-white p-3.5 text-navy-900 shadow-2xl border border-hairline/70">
+    <div className="w-full max-w-[300px] rounded-[16px] bg-white p-3.5 text-navy-900 shadow-2xl border border-hairline">
       <div className="relative aspect-square w-full overflow-hidden rounded-[10px] bg-navy-900">
         <Image
           src="/images/spotlight-care.jpg"
-          alt="Born Elite hair care elixir bottle, brushed gold comb, and rolled white towel"
+          alt="Born Elite hair care oil"
           fill
-          sizes="260px"
+          sizes="270px"
           className="object-cover"
         />
         <Link
-          href="/club"
-          className="absolute left-2.5 top-2.5 rounded-full bg-navy-900/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold-400 backdrop-blur-xs hover:bg-navy-900"
+          href="/#services"
+          className="absolute left-2.5 top-2.5 rounded-full bg-navy-900/95 px-3 py-1 text-xs font-bold uppercase tracking-wider text-gold-400 hover:bg-navy-900"
         >
-          Salon Care
+          Product
         </Link>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2 px-0.5">
+      <div className="mt-3.5 flex items-center justify-between gap-2 px-0.5">
         <div>
-          <p className="text-sm font-semibold text-navy-900 leading-tight">
+          <p className="text-[15px] font-bold text-navy-900 leading-tight">
             {item.name}
           </p>
-          <p className="mt-0.5 text-xs font-bold text-gold-700">
+          <p className="mt-0.5 text-sm font-extrabold text-gold-700">
             {formatNaira(item.priceNgn)}
           </p>
         </div>
@@ -50,12 +50,12 @@ export function SpotlightProductCard({ item }: { item: CatalogueItem }) {
           type="button"
           onClick={handleAdd}
           aria-label={`Add ${item.name} to bag`}
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-900 text-white be-lift hover:bg-navy-800"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy-900 text-white be-lift hover:bg-navy-800"
         >
           {added ? (
-            <Check className="h-4 w-4 text-gold-400" />
+            <Check className="h-5 w-5 text-gold-400" />
           ) : (
-            <Plus className="h-4 w-4" />
+            <Plus className="h-5 w-5" />
           )}
         </button>
       </div>

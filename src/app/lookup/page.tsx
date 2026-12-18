@@ -51,16 +51,13 @@ export default function BookingLookupPage() {
     <div className="bg-ivory-50 min-h-screen py-14">
       <div className="mx-auto max-w-xl px-4">
         <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-            Single Booking Read-Only Lookup
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold text-navy-900">
-            Check Your Appointment
+          <h1 className="font-serif text-4xl font-extrabold text-navy-900">
+            Check booking
           </h1>
-          <p className="mt-2 text-sm text-muted">
-            Enter your booking reference and phone number to check one appointment status. To view club cards, loyalty stamps, gift cards, or complaints, sign in with verified OTP on{" "}
-            <Link href="/account" className="underline text-navy-900 font-medium">
-              My Account
+          <p className="mt-2 text-base font-medium text-muted">
+            Enter your booking ref and phone. For cards and history, open{" "}
+            <Link href="/account" className="underline text-navy-900 font-bold">
+              Account
             </Link>
             .
           </p>

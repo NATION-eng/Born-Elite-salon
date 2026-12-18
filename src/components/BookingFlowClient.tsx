@@ -13,11 +13,11 @@ import {
   Loader2,
   MessageCircle,
   Search,
-  Sparkles,
   Trash2,
   UploadCloud,
   UserCheck,
 } from "lucide-react";
+import { BraidMark } from "@/components/BrandMarks";
 import { CelebrationCheck } from "@/components/motion/GlassPrimitives";
 import {
   BOOKING_CATEGORIES,
@@ -716,7 +716,7 @@ export function BookingFlowClient({
                   >
                     <div>
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.2em] text-gold-700">
-                        <Sparkles className="h-3.5 w-3.5" /> Step 3 · Hairstyle
+                        <BraidMark className="h-3.5 w-3.5" /> Step 3 · Hairstyle
                         Prep
                       </span>
                       <h2 className="mt-1 font-serif text-xl font-semibold text-navy-900">
@@ -761,7 +761,7 @@ export function BookingFlowClient({
 
                       <div>
                         <label className="block text-xs font-semibold text-navy-900">
-                          Upload Reference Photo (Phone Gallery or Camera — Max 5 MB)
+                          Upload reference photo (max 5 MB)
                         </label>
                         <input
                           ref={fileInputRef}
@@ -912,7 +912,7 @@ export function BookingFlowClient({
                       <option value="">First Available Specialist</option>
                       {matchingStaff.map((st) => (
                         <option key={st.id} value={st.id}>
-                          {st.name} — {st.roleLabel}
+                          {st.name} ({st.roleLabel})
                         </option>
                       ))}
                     </select>
@@ -971,7 +971,7 @@ export function BookingFlowClient({
                       </div>
                       {selectedService.isFromPrice && (
                         <p className="text-[11px] text-gold-700">
-                          Starting price (“from”) — final quote confirmed on consultation.
+                          Starting price. Final price confirmed at consultation.
                         </p>
                       )}
                       {selectedService.requiresConsent &&
@@ -1023,7 +1023,7 @@ export function BookingFlowClient({
 
                   <div>
                     <label className="block text-xs font-semibold text-navy-900">
-                      Email (Optional — for booking confirmation)
+                      Email (optional)
                     </label>
                     <input
                       type="email"

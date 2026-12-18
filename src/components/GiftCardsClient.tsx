@@ -282,7 +282,7 @@ export function GiftCardsClient({
               >
                 {services.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} — {formatNaira(s.priceNgn)}
+                    {s.name} ({formatNaira(s.priceNgn)})
                   </option>
                 ))}
               </select>

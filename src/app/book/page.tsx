@@ -29,14 +29,11 @@ export default async function BookPage({
     <div className="bg-ivory-50 min-h-screen py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl mb-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-            Online Advance Booking
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold text-navy-900 sm:text-4xl">
-            Reserve Your Slot — Walk Straight In
+          <h1 className="font-serif text-4xl font-extrabold text-navy-900 sm:text-5xl">
+            Book a slot
           </h1>
-          <p className="mt-2 text-sm text-muted sm:text-base">
-            Select Male, Female, Kids, or Spa &amp; Body, pick any service from our menu, and attach hairstyle inspiration photos for stylist prep where needed.
+          <p className="mt-2 text-lg font-medium text-muted">
+            Pick a service, choose a time, and skip the wait.
           </p>
         </div>
 

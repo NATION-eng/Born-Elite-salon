@@ -13,14 +13,14 @@ export default function PrivacyPage() {
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="rounded-2xl border border-hairline bg-white p-6 sm:p-10 space-y-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-              Nigeria Data Protection Act (NDPA 2023)
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-gold-700">
+              NDPA 2023
             </p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold text-navy-900">
-              Privacy Notice, Consent &amp; Service Terms
+            <h1 className="mt-2 font-serif text-4xl font-extrabold text-navy-900">
+              Privacy Notice &amp; Terms
             </h1>
-            <p className="mt-2 text-sm text-muted">
-              {BRAND.name} collects and processes personal data solely to deliver salon bookings, memberships, loyalty rewards, gift vouchers, and agreed reminders.
+            <p className="mt-2 text-base font-medium text-muted">
+              How {BRAND.name} handles your booking details, photos and payments.
             </p>
           </div>
 

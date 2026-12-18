@@ -22,10 +22,10 @@ import { DURATION, EASE_CALM, EASE_GLASS } from "@/lib/motion";
 import { buildWhatsAppUrl, cn, formatNaira } from "@/lib/utils";
 
 const NAV_LINKS = [
-  { href: "/#services", label: "Services" },
+  { href: "/#services", label: "Prices" },
   { href: "/book", label: "Book" },
   { href: "/club", label: "Club" },
-  { href: "/loyalty", label: "Loyalty & Referrals" },
+  { href: "/loyalty", label: "Loyalty" },
   { href: "/gift-cards", label: "Gift Cards" },
   { href: "/feedback", label: "Feedback" },
 ];
@@ -97,7 +97,7 @@ export function Navbar() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-7 text-sm font-medium text-white/90"
+            className="hidden lg:flex items-center gap-7 text-[15px] font-bold text-white/95"
           >
             {NAV_LINKS.map((link) => {
               const active =
@@ -108,7 +108,7 @@ export function Navbar() {
                   href={link.href}
                   className={cn(
                     "relative py-1 transition-colors hover:text-gold-400",
-                    active ? "text-gold-400" : "text-white/90"
+                    active ? "text-gold-400" : "text-white/95"
                   )}
                 >
                   {link.label}
@@ -116,7 +116,7 @@ export function Navbar() {
                     <motion.span
                       layoutId="be-nav-underline"
                       transition={{ duration: DURATION.portalStep, ease: EASE_CALM }}
-                      className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-gold-400"
+                      className="absolute bottom-0 left-0 right-0 h-[2px] bg-gold-400"
                     />
                   )}
                 </Link>
@@ -127,10 +127,10 @@ export function Navbar() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/account"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm be-lift hover:bg-white/20"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-sm font-bold text-white backdrop-blur-sm be-lift hover:bg-white/20"
             >
-              <User className="h-3.5 w-3.5 text-gold-400" />
-              My Cards &amp; Bookings
+              <User className="h-4 w-4 text-gold-400" />
+              Account
             </Link>
 
             <button
@@ -196,35 +196,35 @@ export function Navbar() {
                 </div>
 
                 <div className="mt-6 space-y-1">
-                  <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-400">
-                    Unisex Booking &amp; Services
+                  <p className="px-3 pb-2 text-xs font-extrabold uppercase tracking-[0.16em] text-gold-400">
+                    Sections
                   </p>
                   <div className="grid grid-cols-2 gap-2 px-1 pb-4">
                     <Link
                       href="/book?category=male"
                       onClick={() => setMenuOpen(false)}
-                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-medium hover:border-gold-500/60"
+                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-bold hover:border-gold-500/60"
                     >
-                      Male Services
+                      Male
                     </Link>
                     <Link
                       href="/book?category=female"
                       onClick={() => setMenuOpen(false)}
-                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-medium hover:border-gold-500/60"
+                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-bold hover:border-gold-500/60"
                     >
-                      Female Services
+                      Female
                     </Link>
                     <Link
                       href="/book?category=kids"
                       onClick={() => setMenuOpen(false)}
-                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-medium hover:border-gold-500/60"
+                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-bold hover:border-gold-500/60"
                     >
-                      Kids Services
+                      Kids
                     </Link>
                     <Link
                       href="/book?category=spa"
                       onClick={() => setMenuOpen(false)}
-                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-medium hover:border-gold-500/60"
+                      className="rounded-[10px] border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-bold hover:border-gold-500/60"
                     >
                       Spa &amp; Body
                     </Link>
@@ -235,7 +235,7 @@ export function Navbar() {
                       key={link.href}
                       href={link.href}
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-base font-medium text-white/90 hover:bg-white/10"
+                      className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-base font-bold text-white/95 hover:bg-white/10"
                     >
                       <span>{link.label}</span>
                       <ArrowRight className="h-4 w-4 text-gold-400" />
@@ -244,25 +244,25 @@ export function Navbar() {
                   <Link
                     href="/account"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-base font-medium text-white/90 hover:bg-white/10"
+                    className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-base font-bold text-white/95 hover:bg-white/10"
                   >
-                    <span>My Digital Cards &amp; Bookings</span>
+                    <span>Account</span>
                     <User className="h-4 w-4 text-gold-400" />
                   </Link>
                   <Link
                     href="/lookup"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-base font-medium text-white/90 hover:bg-white/10"
+                    className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-base font-bold text-white/95 hover:bg-white/10"
                   >
-                    <span>Single Booking Lookup</span>
+                    <span>Check booking</span>
                     <ArrowRight className="h-4 w-4 text-gold-400" />
                   </Link>
                   <Link
                     href="/admin"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center justify-between rounded-[10px] border border-gold-500/35 bg-gold-500/10 px-3 py-2.5 text-base font-medium text-gold-400 mt-3 hover:bg-gold-500/20"
+                    className="flex items-center justify-between rounded-[10px] border border-gold-500/35 bg-gold-500/10 px-3 py-2.5 text-base font-bold text-gold-400 mt-3 hover:bg-gold-500/20"
                   >
-                    <span>Staff &amp; Admin Dashboard</span>
+                    <span>Staff portal</span>
                     <ShieldCheck className="h-4 w-4" />
                   </Link>
                 </div>
@@ -321,11 +321,11 @@ export function Navbar() {
             >
               <div className="flex items-center justify-between border-b border-hairline pb-4">
                 <div>
-                  <h2 className="font-serif text-xl font-semibold text-navy-900">
-                    Salon Bag
+                  <h2 className="font-serif text-2xl font-extrabold text-navy-900">
+                    Your bag
                   </h2>
-                  <p className="text-xs text-muted">
-                    Section 14.12 items — reserve for your salon visit or pay in-salon.
+                  <p className="text-sm font-semibold text-muted">
+                    Reserve items for your visit or pay at reception.
                   </p>
                 </div>
                 <button
@@ -401,18 +401,18 @@ export function Navbar() {
                     <span>Estimated Total</span>
                     <span>{formatNaira(totalNgn)}</span>
                   </div>
-                  <p className="text-[11px] text-muted">
-                    Product online vs in-salon checkout is finalized in Gate 0 (D-16). Reserve via WhatsApp or request at reception during your appointment.
+                  <p className="text-sm font-semibold text-muted">
+                    Pay at reception or reserve on WhatsApp.
                   </p>
                   <div className="flex flex-col gap-2">
                     <a
                       href={whatsappBagUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white be-lift hover:bg-navy-800"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-extrabold text-white be-lift hover:bg-navy-800"
                     >
                       <MessageCircle className="h-4 w-4 text-gold-400" />
-                      Reserve Items via WhatsApp
+                      Send bag on WhatsApp
                     </a>
                     <button
                       type="button"

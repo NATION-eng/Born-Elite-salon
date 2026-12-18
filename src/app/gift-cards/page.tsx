@@ -23,14 +23,11 @@ export default async function GiftCardsPage({
     <div className="bg-ivory-50 min-h-screen py-12">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl mb-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-            Digital &amp; Printed Vouchers
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold text-navy-900 sm:text-4xl">
-            Born Elite Gift Cards
+          <h1 className="font-serif text-4xl font-extrabold text-navy-900 sm:text-5xl">
+            Gift Cards
           </h1>
-          <p className="mt-2 text-sm text-muted sm:text-base">
-            Buy a single-use gift card for your own visits or send one to friends and family. Tracked from issuance through verified redemption.
+          <p className="mt-2 text-lg font-medium text-muted">
+            Buy by amount or service. Valid for 90 days.
           </p>
         </div>
 

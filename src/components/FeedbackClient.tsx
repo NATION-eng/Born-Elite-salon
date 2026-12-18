@@ -100,7 +100,7 @@ export function FeedbackClient({ staff }: { staff: StaffProfile[] }) {
               Acknowledgement Logged
             </p>
             <h2 className="font-serif text-2xl font-semibold text-navy-900">
-              Thank You — Record Received
+              Thank you. Record received.
             </h2>
           </div>
         </div>
@@ -281,7 +281,7 @@ export function FeedbackClient({ staff }: { staff: StaffProfile[] }) {
 
           <div>
             <label className="block text-xs font-semibold text-navy-900">
-              Staff Member Involved (Optional — Protected Firewall)
+              Staff member involved (optional)
             </label>
             <select
               value={namedStaffId}

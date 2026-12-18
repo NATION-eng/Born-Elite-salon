@@ -3,18 +3,9 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import {
-  ArrowUpRight,
-  Clock,
-  Plus,
-  Search,
-  ShieldAlert,
-  Sparkles,
-} from "lucide-react";
-import {
-  CountUpNumber,
-  LineReveal,
-} from "@/components/motion/GlassPrimitives";
+import { ArrowUpRight, Plus, Search } from "lucide-react";
+import { CategoryMark } from "@/components/BrandMarks";
+import { CountUpNumber, LineReveal } from "@/components/motion/GlassPrimitives";
 import {
   BOOKING_CATEGORIES,
   type BookingCategory,
@@ -100,32 +91,29 @@ export function HomeCatalogueExplorer({
     <section id="services" className="bg-ivory-50 py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-              Complete Service &amp; Price Menu
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
-              <LineReveal>Select Any Service to Book Immediately</LineReveal>
+          <div>
+            <h2 className="font-serif text-4xl font-extrabold tracking-tight text-navy-900 sm:text-5xl">
+              <LineReveal>Prices &amp; Menu</LineReveal>
             </h2>
-            <p className="mt-3 text-sm text-muted sm:text-base">
-              Browse male grooming, female hair and braiding, kids care, spa &amp; body treatments, and salon products. Clicking any service pre-fills your booking with that exact service and Naira price.
+            <p className="mt-2 text-lg font-medium text-muted">
+              Tap any service to book it straight away.
             </p>
           </div>
 
           <div className="relative w-full lg:w-80">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search braids, shave, acrylic, massage..."
+              placeholder="Search braids, fade, nails..."
               aria-label="Search services and products"
-              className="w-full rounded-full border border-hairline bg-white py-3 pl-10 pr-4 text-sm text-navy-900 placeholder:text-muted/70 transition-colors focus:border-gold-500 focus:outline-none"
+              className="w-full rounded-full border border-hairline bg-white py-3 pl-11 pr-4 text-[15px] font-semibold text-navy-900 placeholder:text-muted/70 transition-colors focus:border-gold-500 focus:outline-none"
             />
           </div>
         </div>
 
-        {/* Category Filter Pills with smooth shared `layoutId` pill slide */}
+        {/* Category Filter Tabs */}
         <div
           role="tablist"
           aria-label="Service categories"
@@ -145,7 +133,7 @@ export function HomeCatalogueExplorer({
                   setActiveSubcategory("All");
                 }}
                 className={cn(
-                  "relative inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors",
+                  "relative inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[15px] font-bold transition-colors",
                   active
                     ? "text-white"
                     : "bg-white text-navy-900 border border-hairline hover:border-gold-500"
@@ -155,16 +143,23 @@ export function HomeCatalogueExplorer({
                   <motion.span
                     layoutId="be-cat-pill"
                     transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
-                    className="absolute inset-0 rounded-full bg-navy-900 shadow-sm"
+                    className="absolute inset-0 rounded-full bg-navy-900"
                   />
                 )}
+                <CategoryMark
+                  category={cat.id}
+                  className={cn(
+                    "relative z-10 h-4 w-4",
+                    active ? "text-gold-400" : "text-gold-700"
+                  )}
+                />
                 <span className="relative z-10">{cat.label}</span>
                 <span
                   className={cn(
-                    "relative z-10 rounded-full px-2 py-0.5 text-[11px]",
+                    "relative z-10 rounded-full px-2 py-0.5 text-xs font-extrabold",
                     active
-                      ? "bg-gold-500 text-navy-950 font-bold"
-                      : "bg-ivory-100 text-muted"
+                      ? "bg-gold-500 text-navy-950"
+                      : "bg-ivory-100 text-navy-800"
                   )}
                 >
                   {tabCounts[cat.id]}
@@ -183,7 +178,7 @@ export function HomeCatalogueExplorer({
               setActiveSubcategory("All");
             }}
             className={cn(
-              "relative inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors",
+              "relative inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[15px] font-bold transition-colors",
               activeTab === "product" && search.trim().length === 0
                 ? "text-white"
                 : "bg-white text-navy-900 border border-hairline hover:border-gold-500"
@@ -193,16 +188,16 @@ export function HomeCatalogueExplorer({
               <motion.span
                 layoutId="be-cat-pill"
                 transition={{ duration: DURATION.portalStep, ease: EASE_GLASS }}
-                className="absolute inset-0 rounded-full bg-navy-900 shadow-sm"
+                className="absolute inset-0 rounded-full bg-navy-900"
               />
             )}
-            <span className="relative z-10">Salon Products</span>
+            <span className="relative z-10">Products</span>
             <span
               className={cn(
-                "relative z-10 rounded-full px-2 py-0.5 text-[11px]",
+                "relative z-10 rounded-full px-2 py-0.5 text-xs font-extrabold",
                 activeTab === "product" && search.trim().length === 0
-                  ? "bg-gold-500 text-navy-950 font-bold"
-                  : "bg-ivory-100 text-muted"
+                  ? "bg-gold-500 text-navy-950"
+                  : "bg-ivory-100 text-navy-800"
               )}
             >
               {tabCounts.product}
@@ -210,7 +205,7 @@ export function HomeCatalogueExplorer({
           </button>
         </div>
 
-        {/* Subcategory filter bar */}
+        {/* Subcategory Filter Bar */}
         {search.trim().length === 0 && subcategories.length > 2 && (
           <div className="mt-4 flex flex-wrap gap-2">
             {subcategories.map((sub) => (
@@ -219,10 +214,10 @@ export function HomeCatalogueExplorer({
                 type="button"
                 onClick={() => setActiveSubcategory(sub)}
                 className={cn(
-                  "rounded-[10px] px-3 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-[10px] px-3.5 py-2 text-sm font-bold transition-colors",
                   activeSubcategory === sub
-                    ? "bg-navy-800 text-gold-400"
-                    : "bg-white text-muted border border-hairline hover:text-navy-900"
+                    ? "bg-navy-900 text-gold-400"
+                    : "text-muted hover:text-navy-900 bg-transparent border border-hairline"
                 )}
               >
                 {sub}
@@ -231,23 +226,23 @@ export function HomeCatalogueExplorer({
           </div>
         )}
 
-        {/* Catalogue Grid */}
+        {/* Open Hairline Price Ledger (no boxes inside boxes) */}
         {visibleItems.length === 0 ? (
-          <div className="mt-10 rounded-2xl border border-dashed border-hairline bg-white p-10 text-center">
-            <p className="font-serif text-lg font-semibold text-navy-900">
-              No matching services found
+          <div className="mt-10 border-y border-hairline py-12 text-center">
+            <p className="font-serif text-2xl font-extrabold text-navy-900">
+              No results found
             </p>
-            <p className="mt-1 text-sm text-muted">
-              Try another keyword or clear your search to view all 166 Born Elite services and products.
+            <p className="mt-1 text-base font-medium text-muted">
+              Try another word or clear your search.
             </p>
           </div>
         ) : (
           <motion.div
             key={`${activeTab}:${activeSubcategory}:${search.trim() ? "q" : "all"}`}
-            initial={{ opacity: 0.6, y: 8 }}
+            initial={{ opacity: 0.6, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.24, ease: EASE_CALM }}
-            className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            transition={{ duration: 0.22, ease: EASE_CALM }}
+            className="mt-8 grid gap-x-10 md:grid-cols-2 border-t border-hairline"
           >
             {visibleItems.map((item) => {
               const targetCategory =
@@ -263,49 +258,39 @@ export function HomeCatalogueExplorer({
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col justify-between rounded-2xl border border-hairline bg-white p-4 be-lift hover:border-gold-500"
+                    className="flex items-center justify-between gap-4 border-b border-hairline py-4"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wider text-gold-700">
-                        <span>{item.subcategory}</span>
-                        {item.ageRestricted18Plus && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                            <ShieldAlert className="h-3 w-3" /> 18+ Only
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-1.5 text-sm font-semibold text-navy-900 leading-snug">
+                    <div className="min-w-0">
+                      <p className="text-base font-bold text-navy-900 leading-snug">
                         {item.name}
-                      </h3>
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-muted">
+                        {item.subcategory}
+                        {item.ageRestricted18Plus ? " | 18+ only" : ""}
+                        {item.priceUnit ? ` | ${item.priceUnit}` : ""}
+                      </p>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between pt-3 border-t border-hairline/70">
-                      <div>
-                        <span className="text-base font-bold text-navy-900">
-                          <CountUpNumber
-                            value={item.priceNgn}
-                            prefix="₦"
-                            durationMs={600}
-                          />
-                        </span>
-                        {item.priceUnit && (
-                          <span className="ml-1 text-xs text-muted">
-                            {item.priceUnit}
-                          </span>
-                        )}
-                      </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-base font-extrabold text-navy-900">
+                        <CountUpNumber
+                          value={item.priceNgn}
+                          prefix="₦"
+                          durationMs={550}
+                        />
+                      </span>
                       {productOrdersInApp ? (
                         <button
                           type="button"
                           onClick={() => addItem(item)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-3.5 py-1.5 text-xs font-semibold text-white be-lift hover:bg-navy-800"
+                          className="inline-flex items-center gap-1 rounded-full bg-navy-900 px-3.5 py-2 text-xs font-extrabold text-white be-lift hover:bg-navy-800"
                         >
                           <Plus className="h-3.5 w-3.5 text-gold-400" />
-                          Add to Bag
+                          Add
                         </button>
                       ) : (
-                        <span className="text-xs font-medium text-muted">
-                          In-Salon Only
+                        <span className="text-xs font-bold text-muted">
+                          In salon
                         </span>
                       )}
                     </div>
@@ -317,54 +302,28 @@ export function HomeCatalogueExplorer({
                 <Link
                   key={item.id}
                   href={`/book?category=${targetCategory}&serviceId=${item.id}`}
-                  className="group flex flex-col justify-between rounded-2xl border border-hairline bg-white p-4 be-lift hover:border-gold-500"
+                  className="group flex items-center justify-between gap-4 border-b border-hairline py-4 transition-colors hover:border-gold-500"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wider text-gold-700">
-                      <span>{item.subcategory}</span>
-                      <span className="inline-flex items-center gap-1 text-muted font-normal normal-case">
-                        <Clock className="h-3 w-3" />
-                        {item.durationMinutes ?? 45}m
-                      </span>
-                    </div>
-                    <h3 className="mt-1.5 text-sm font-semibold text-navy-900 leading-snug group-hover:text-navy-700">
+                  <div className="min-w-0">
+                    <p className="text-base font-bold text-navy-900 leading-snug group-hover:text-gold-700 transition-colors">
                       {item.name}
-                    </h3>
-                    {(item.isHairService || item.requiresConsent || item.isAddOn) && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {item.isHairService && item.category === "female" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-ivory-100 px-2 py-0.5 text-[10px] font-medium text-navy-800">
-                            <Sparkles className="h-2.5 w-2.5 text-gold-700" />
-                            Style &amp; photo notes supported
-                          </span>
-                        )}
-                        {item.requiresConsent && (
-                          <span className="rounded-full bg-ivory-100 px-2 py-0.5 text-[10px] font-medium text-navy-800">
-                            Consent / Intake check
-                          </span>
-                        )}
-                        {item.isAddOn && (
-                          <span className="rounded-full bg-ivory-100 px-2 py-0.5 text-[10px] font-medium text-navy-800">
-                            Add-on option
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-muted">
+                      {item.subcategory} | {item.durationMinutes ?? 45}m
+                      {item.isAddOn ? " | Add-on" : ""}
+                    </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between pt-3 border-t border-hairline/70">
-                    <span className="text-base font-bold text-navy-900">
-                      {item.isFromPrice ? "from " : ""}
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-base font-extrabold text-navy-900 whitespace-nowrap">
+                      {item.isFromPrice ? "From " : ""}
                       <CountUpNumber
                         value={item.priceNgn}
                         prefix="₦"
-                        durationMs={600}
+                        durationMs={550}
                       />
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy-900 group-hover:text-gold-700">
-                      Book Service
-                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-gold-700 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </div>
                 </Link>
               );

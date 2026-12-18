@@ -64,8 +64,8 @@ export function BrandLogo({
       <span className="flex flex-col leading-none">
         <span
           className={cn(
-            "font-serif font-semibold tracking-tight",
-            size === "sm" ? "text-base" : size === "lg" ? "text-2xl" : "text-lg",
+            "font-serif font-extrabold tracking-tight",
+            size === "sm" ? "text-lg" : size === "lg" ? "text-2xl" : "text-xl",
             isDark ? "text-white" : "text-navy-900"
           )}
         >
@@ -74,7 +74,7 @@ export function BrandLogo({
         {showTagline && (
           <span
             className={cn(
-              "text-[10px] uppercase tracking-[0.2em] mt-1 font-medium",
+              "text-[11px] uppercase tracking-[0.16em] mt-1 font-bold",
               isDark ? "text-gold-400" : "text-gold-700"
             )}
           >

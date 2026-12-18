@@ -3,25 +3,14 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { ArrowRight, Phone } from "lucide-react";
 import {
-  motion,
-  useScroll,
-  useTransform,
-} from "framer-motion";
-import { useHydratedReducedMotion } from "./motion/useHydratedReducedMotion";
-import {
-  ArrowRight,
-  CalendarCheck,
-  CreditCard,
-  Crown,
-  Gift,
-  MessageCircle,
-  Phone,
-  Scissors,
-  ShieldCheck,
-  Sparkles,
-  Star,
-} from "lucide-react";
+  CategoryMark,
+  ClipperMark,
+  MemberCardMark,
+  StampMark,
+} from "@/components/BrandMarks";
 import {
   CountUpNumber,
   GlassImageScale,
@@ -32,6 +21,7 @@ import {
   StaggerGrid,
   StaggerItem,
 } from "@/components/motion/GlassPrimitives";
+import { useHydratedReducedMotion } from "@/components/motion/useHydratedReducedMotion";
 import { SpotlightProductCard } from "@/components/SpotlightProductCard";
 import { BOOKING_CATEGORIES, type CatalogueItem } from "@/lib/catalogue";
 import { BRAND } from "@/lib/config";
@@ -52,7 +42,7 @@ interface HomeShowcaseSectionsProps {
   spotlightProduct: CatalogueItem;
   clubTiers: ClubTierRecord[];
   testimonials: PublicTestimonial[];
-  children: React.ReactNode; // HomeCatalogueExplorer injected cleanly between sections
+  children: React.ReactNode;
 }
 
 export function HomeShowcaseSections({
@@ -69,20 +59,17 @@ export function HomeShowcaseSections({
     offset: ["start start", "end start"],
   });
 
-  // Layered glass parallax inside hero (background moves gently slower; spotlight & text drift separately)
-  const bgY = useTransform(heroScroll, [0, 1], ["0%", "14%"]);
-  const bgScale = useTransform(heroScroll, [0, 1], [1.02, 1.1]);
-  const copyY = useTransform(heroScroll, [0, 1], [0, 34]);
-  const cardY = useTransform(heroScroll, [0, 1], [0, -28]);
+  const bgY = useTransform(heroScroll, [0, 1], ["0%", "12%"]);
+  const bgScale = useTransform(heroScroll, [0, 1], [1.02, 1.09]);
+  const copyY = useTransform(heroScroll, [0, 1], [0, 28]);
+  const cardY = useTransform(heroScroll, [0, 1], [0, -24]);
 
   return (
     <div className="bg-white text-ink">
-      {/* ===================================================================
-          HERO: CINEMATIC LAYERED GLASS ENTRANCE + SLOW PARALLAX
-         =================================================================== */}
+      {/* HERO */}
       <section
         ref={heroRef}
-        className="relative min-h-[700px] lg:min-h-[800px] flex items-end bg-navy-950 text-white overflow-hidden"
+        className="relative min-h-[680px] lg:min-h-[780px] flex items-end bg-navy-950 text-white overflow-hidden"
       >
         <motion.div
           style={prefersReduced ? undefined : { y: bgY, scale: bgScale }}
@@ -90,7 +77,7 @@ export function HomeShowcaseSections({
         >
           <Image
             src="/images/hero-salon.jpg"
-            alt="Born Elite Unisex Salon & Spa brushed gold scissors, navy clippers, wooden braiding comb, cream treatment jar, and spa towel on dark stone"
+            alt="Born Elite salon tools on dark stone"
             fill
             priority
             sizes="100vw"
@@ -98,145 +85,111 @@ export function HomeShowcaseSections({
           />
         </motion.div>
 
-        {/* Deep navy glass veils + soft bottom edge cross-fade into value strip */}
         <div
-          className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/72 to-navy-950/25"
+          className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/75 to-navy-950/30"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-navy-950 via-transparent to-navy-950/35"
+          className="absolute inset-0 bg-gradient-to-t from-navy-950 via-transparent to-navy-950/40"
           aria-hidden="true"
         />
 
         <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-16 pt-32 sm:px-6 lg:px-8 lg:pb-24">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
-            {/* Sequential Hero Copy + Equal Male/Female Entry */}
             <motion.div
               style={prefersReduced ? undefined : { y: copyY }}
               className="lg:col-span-7 space-y-6 will-change-transform"
             >
               <motion.p
-                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+                initial={prefersReduced ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease: EASE_GLASS }}
-                className="inline-flex items-center gap-2 rounded-full border border-gold-500/40 bg-navy-900/75 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-400 backdrop-blur-xs"
+                transition={{ duration: 0.55, ease: EASE_GLASS }}
+                className="text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-gold-400"
               >
-                Born Elite Unisex Salon &amp; Spa
+                {BRAND.name}
               </motion.p>
 
-              <h1 className="font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                <LineReveal immediate delay={0.08}>
-                  A Refined Salon Experience.
+              <h1 className="font-serif text-5xl font-extrabold leading-[1.04] tracking-tight text-white sm:text-6xl lg:text-7xl">
+                <LineReveal immediate delay={0.06}>
+                  Cuts, Braids,
                 </LineReveal>
-                <LineReveal immediate delay={0.2} className="text-gold-400 italic font-medium mt-1">
-                  {BRAND.slogan}
+                <LineReveal immediate delay={0.14}>
+                  Nails &amp; Spa.
                 </LineReveal>
               </h1>
 
               <motion.p
-                initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.28, ease: EASE_GLASS }}
-                className="max-w-xl text-base text-white/85 sm:text-lg leading-relaxed"
+                transition={{ duration: 0.65, delay: 0.24, ease: EASE_GLASS }}
+                className="max-w-lg text-lg sm:text-xl font-semibold text-white/90 leading-snug"
               >
-                Built equally for men and women who value their time: book barbing, shaving, and dreadlocks or hair braiding, wigging, nails, lashes, and spa rituals ahead online and step straight into your chair.
+                Men, women and kids. Book a slot online and skip the queue.
               </motion.p>
 
-              {/* Magnetic Pull ONLY on Primary Booking CTA */}
               <motion.div
-                initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.36, ease: EASE_GLASS }}
+                transition={{ duration: 0.65, delay: 0.32, ease: EASE_GLASS }}
                 className="flex flex-wrap items-center gap-3 pt-1"
               >
                 <MagneticButton>
                   <Link
                     href="/book"
-                    className="inline-flex items-center gap-2 group"
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-base font-extrabold text-navy-950 be-lift hover:bg-gold-400"
                   >
-                    <span className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-navy-950 be-lift group-hover:bg-ivory-100">
-                      Book an Appointment
-                    </span>
-                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white text-navy-950 be-lift group-hover:bg-gold-400">
-                      <ArrowRight className="h-4 w-4" />
-                    </span>
+                    <span>Book now</span>
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
                 </MagneticButton>
 
                 <Link
-                  href="/club"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-navy-900/60 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur-sm be-lift hover:border-gold-400 hover:text-gold-400"
+                  href="/#services"
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-navy-950/60 px-6 py-3.5 text-base font-bold text-white backdrop-blur-xs be-lift hover:border-gold-400 hover:text-gold-400"
                 >
-                  <Crown className="h-4 w-4 text-gold-400" />
-                  Join Born Elite Club
+                  See prices
                 </Link>
               </motion.div>
 
-              {/* Direct Equal Male / Female / Kids / Spa Entry Pills */}
               <motion.div
-                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+                initial={prefersReduced ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.44, ease: EASE_GLASS }}
-                className="pt-2 flex flex-wrap items-center gap-2 text-xs"
+                transition={{ duration: 0.65, delay: 0.4, ease: EASE_GLASS }}
+                className="pt-2 flex flex-wrap items-center gap-2 text-sm font-bold"
               >
-                <span className="text-white/65 mr-1 uppercase tracking-wider font-semibold">
-                  Jump directly to:
-                </span>
-                <Link
-                  href="/book?category=male"
-                  className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 font-medium text-white backdrop-blur-xs be-lift hover:border-gold-400 hover:text-gold-400"
-                >
-                  Male Grooming &amp; Cuts
-                </Link>
-                <Link
-                  href="/book?category=female"
-                  className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 font-medium text-white backdrop-blur-xs be-lift hover:border-gold-400 hover:text-gold-400"
-                >
-                  Female Hair, Braids &amp; Nails
-                </Link>
-                <Link
-                  href="/book?category=kids"
-                  className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 font-medium text-white backdrop-blur-xs be-lift hover:border-gold-400 hover:text-gold-400"
-                >
-                  Kids
-                </Link>
-                <Link
-                  href="/book?category=spa"
-                  className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 font-medium text-white backdrop-blur-xs be-lift hover:border-gold-400 hover:text-gold-400"
-                >
-                  Spa &amp; Body
-                </Link>
+                {BOOKING_CATEGORIES.map((cat) => (
+                  <Link
+                    key={cat.id}
+                    href={`/book?category=${cat.id}`}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-white backdrop-blur-xs be-lift hover:border-gold-400 hover:text-gold-400"
+                  >
+                    <CategoryMark category={cat.id} className="h-4 w-4 text-gold-400" />
+                    <span>{cat.label}</span>
+                  </Link>
+                ))}
               </motion.div>
 
               <motion.div
                 initial={prefersReduced ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.7, delay: 0.52, ease: EASE_GLASS }}
-                className="pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/15 text-xs text-white/80"
+                transition={{ duration: 0.65, delay: 0.48, ease: EASE_GLASS }}
+                className="pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/20 text-sm font-semibold text-white/85"
               >
                 <a
                   href={`tel:${BRAND.phoneE164}`}
-                  className="inline-flex items-center gap-1.5 hover:text-gold-400"
+                  className="inline-flex items-center gap-2 hover:text-gold-400"
                 >
-                  <Phone className="h-3.5 w-3.5 text-gold-400" />
-                  Call / WhatsApp {BRAND.phoneDisplay}
+                  <Phone className="h-4 w-4 text-gold-400" />
+                  Call {BRAND.phoneDisplay}
                 </a>
-                <span className="text-white/40" aria-hidden="true">
-                  •
-                </span>
-                <span>Zero-wait scheduled arrival</span>
-                <span className="text-white/40" aria-hidden="true">
-                  •
-                </span>
-                <span>Walk-ins remain welcome</span>
+                <span>Walk-ins welcome</span>
               </motion.div>
             </motion.div>
 
-            {/* Floating Spotlight Care Card (Counter-Parallax Pane) */}
             <motion.div
-              initial={prefersReduced ? false : { opacity: 0, y: 24 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, delay: 0.34, ease: EASE_GLASS }}
+              transition={{ duration: 0.8, delay: 0.3, ease: EASE_GLASS }}
               style={prefersReduced ? undefined : { y: cardY }}
               className="lg:col-span-5 flex lg:justify-end will-change-transform"
             >
@@ -245,105 +198,64 @@ export function HomeShowcaseSections({
           </div>
         </div>
 
-        {/* Seamless frosted bottom fade into next surface — no sharp cut */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-b from-transparent to-white/95"
+          className="pointer-events-none absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-b from-transparent to-white"
         />
       </section>
 
-      {/* ===================================================================
-          4-COLUMN FROSTED VALUE STRIP (Staggered Glass Entry)
-         =================================================================== */}
+      {/* DIRECT FACTS STRIP (open whitespace + hairlines, no card boxes) */}
       <section className="relative z-10 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <StaggerGrid className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            <StaggerItem className="flex items-start gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-ivory-100 text-navy-900">
-                <CalendarCheck className="h-5 w-5 text-gold-700" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-navy-900">
-                  Zero-Wait Booking
-                </h2>
-                <p className="mt-0.5 text-xs text-muted">
-                  Pick your service, date &amp; time with 30m &amp; 15m reminders.
-                </p>
-              </div>
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <StaggerGrid className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 border-b border-hairline pb-10">
+            <StaggerItem>
+              <h2 className="text-lg font-extrabold text-navy-900">Book a slot</h2>
+              <p className="mt-1 text-[15px] font-medium text-muted">
+                Pick a time. Get reminders.
+              </p>
             </StaggerItem>
-
-            <StaggerItem className="flex items-start gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-ivory-100 text-navy-900">
-                <ShieldCheck className="h-5 w-5 text-gold-700" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-navy-900">
-                  Sterilised &amp; Safe
-                </h2>
-                <p className="mt-0.5 text-xs text-muted">
-                  Regularly sterilised tools plus optional personal club clippers.
-                </p>
-              </div>
+            <StaggerItem>
+              <h2 className="text-lg font-extrabold text-navy-900">Clean tools</h2>
+              <p className="mt-1 text-[15px] font-medium text-muted">
+                Sterilised gear. Own clippers option.
+              </p>
             </StaggerItem>
-
-            <StaggerItem className="flex items-start gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-ivory-100 text-navy-900">
-                <CreditCard className="h-5 w-5 text-gold-700" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-navy-900">
-                  Paystack Verified
-                </h2>
-                <p className="mt-0.5 text-xs text-muted">
-                  Server-verified card, bank transfer &amp; in-salon enrolment.
-                </p>
-              </div>
+            <StaggerItem>
+              <h2 className="text-lg font-extrabold text-navy-900">Pay your way</h2>
+              <p className="mt-1 text-[15px] font-medium text-muted">
+                Paystack, transfer, POS or cash.
+              </p>
             </StaggerItem>
-
-            <StaggerItem className="flex items-start gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-ivory-100 text-navy-900">
-                <MessageCircle className="h-5 w-5 text-gold-700" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-navy-900">
-                  Direct Concierge
-                </h2>
-                <p className="mt-0.5 text-xs text-muted">
-                  <a
-                    href={buildWhatsAppUrl("Hello Born Elite!")}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline decoration-gold-500/60 hover:text-navy-900"
-                  >
-                    WhatsApp {BRAND.phoneDisplay}
-                  </a>{" "}
-                  for immediate help.
-                </p>
-              </div>
+            <StaggerItem>
+              <h2 className="text-lg font-extrabold text-navy-900">Talk to us</h2>
+              <p className="mt-1 text-[15px] font-medium text-muted">
+                <a
+                  href={buildWhatsAppUrl("Hello Born Elite!")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-navy-900 underline decoration-gold-500 underline-offset-4 hover:text-gold-700"
+                >
+                  WhatsApp {BRAND.phoneDisplay}
+                </a>
+              </p>
             </StaggerItem>
           </StaggerGrid>
         </div>
-        <div
-          aria-hidden="true"
-          className="h-px w-full bg-gradient-to-r from-transparent via-hairline to-transparent"
-        />
       </section>
 
-      {/* ===================================================================
-          ABOUT / STORY SPLIT WITH LAYERED PARALLAX & IMAGE UN-ZOOM
-         =================================================================== */}
-      <section className="bg-gradient-to-b from-white via-white to-ivory-50/60 py-20">
+      {/* ABOUT SPLIT (clean whitespace, bold type, zero clichés) */}
+      <section className="bg-gradient-to-b from-white to-ivory-50 py-16 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-            <ParallaxPane offset={14} className="lg:col-span-5 space-y-5">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] bg-ivory-100">
-                <Scissors className="h-5 w-5 text-gold-700" />
+            <ParallaxPane offset={14} className="lg:col-span-5 space-y-6">
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] bg-navy-900 text-gold-400">
+                <ClipperMark className="h-5 w-5" />
               </div>
 
-              <h2 className="font-serif text-4xl font-semibold leading-tight text-navy-900 sm:text-5xl">
-                <LineReveal>More Than a Visit.</LineReveal>
-                <LineReveal delay={0.12} className="text-navy-700">
-                  It’s Your Standard.
+              <h2 className="font-serif text-4xl font-extrabold leading-[1.08] text-navy-900 sm:text-5xl">
+                <LineReveal>One shop for</LineReveal>
+                <LineReveal delay={0.1} className="text-navy-700">
+                  everyone.
                 </LineReveal>
               </h2>
 
@@ -351,77 +263,61 @@ export function HomeShowcaseSections({
                 initial={prefersReduced ? false : { opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={VIEWPORT_ONCE}
-                transition={{ duration: DURATION.sectionReveal, delay: 0.14, ease: EASE_GLASS }}
-                className="text-base text-muted leading-relaxed"
+                transition={{ duration: DURATION.sectionReveal, delay: 0.12, ease: EASE_GLASS }}
+                className="text-lg font-medium text-muted leading-snug"
               >
-                Whether you are stepping in for a sharp fade and dye lining, signature Platinum braids, a custom frontal installation, or a Moroccan Hammam bath, Born Elite brings every specialist together under one roof.
+                Haircuts, fades, braids, wigs, nails, lashes and spa treatments under one roof.
               </motion.p>
 
-              {/* Count-up verified scale bar (animates once when seen) */}
-              <div className="grid grid-cols-3 gap-4 pt-3 border-t border-hairline/80">
+              <div className="grid grid-cols-3 gap-6 pt-4 border-t border-hairline">
                 <div>
-                  <p className="font-serif text-2xl font-bold text-navy-900">
+                  <p className="font-serif text-3xl font-extrabold text-navy-900">
                     <CountUpNumber value={146} />
                   </p>
-                  <p className="text-[11px] font-medium text-muted">
-                    Bookable Services
-                  </p>
+                  <p className="text-sm font-bold text-muted">Services</p>
                 </div>
                 <div>
-                  <p className="font-serif text-2xl font-bold text-navy-900">
+                  <p className="font-serif text-3xl font-extrabold text-navy-900">
                     <CountUpNumber value={4} />
                   </p>
-                  <p className="text-[11px] font-medium text-muted">
-                    Unisex Categories
-                  </p>
+                  <p className="text-sm font-bold text-muted">Sections</p>
                 </div>
                 <div>
-                  <p className="font-serif text-2xl font-bold text-navy-900">
+                  <p className="font-serif text-3xl font-extrabold text-navy-900">
                     <CountUpNumber value={20} />
                   </p>
-                  <p className="text-[11px] font-medium text-muted">
-                    Salon Products
-                  </p>
+                  <p className="text-sm font-bold text-muted">Products</p>
                 </div>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap gap-3">
                 <Link
                   href="/book?category=female"
-                  className="inline-flex items-center gap-3 group"
+                  className="inline-flex items-center gap-2 rounded-full bg-navy-900 px-6 py-3 text-sm font-bold text-white be-lift hover:bg-navy-800"
                 >
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-ivory-100 text-navy-900 be-lift group-hover:bg-gold-500">
-                    <Sparkles className="h-4 w-4 text-gold-700 group-hover:text-navy-950" />
-                  </span>
-                  <span className="text-sm font-semibold text-navy-900 group-hover:text-gold-700">
-                    Upload Hairstyle Reference &amp; Book
-                  </span>
+                  <span>Book female hair</span>
+                  <ArrowRight className="h-4 w-4 text-gold-400" />
+                </Link>
+                <Link
+                  href="/book?category=male"
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-navy-900 px-6 py-3 text-sm font-bold text-navy-900 be-lift hover:bg-ivory-100"
+                >
+                  <span>Book a cut</span>
                 </Link>
               </div>
             </ParallaxPane>
 
-            <div className="lg:col-span-7 space-y-5">
-              <motion.div
-                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={VIEWPORT_ONCE}
-                transition={{ duration: DURATION.sectionReveal, ease: EASE_GLASS }}
-                className="space-y-2"
-              >
-                <p className="text-sm font-semibold text-navy-900">
-                  At Born Elite, Every Client Matters Equally
-                </p>
-                <p className="text-sm text-muted leading-relaxed">
-                  Female hair bookings let you share your exact hairstyle name, written notes, and inspiration photo directly to your stylist before arrival. Male grooming bookings keep your barber, blade hygiene, and schedule locked in without queue delays.
-                </p>
-              </motion.div>
+            <div className="lg:col-span-7 space-y-4">
+              <p className="text-base font-bold text-navy-900">
+                Upload a photo of the hairstyle you want when you book.
+              </p>
 
-              <ParallaxPane offset={-18}>
-                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-hairline bg-navy-900">
+              <ParallaxPane offset={-16}>
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[16px] bg-navy-900">
                   <GlassImageScale className="h-full w-full">
                     <Image
                       src="/images/story-tools.jpg"
-                      alt="Born Elite gold shears, comb, glass serum dropper, and folded cotton towel on dark navy wood and slate"
+                      alt="Scissors, comb and hair oil at Born Elite"
                       fill
                       sizes="(max-width: 1024px) 100vw, 58vw"
                       className="object-cover"
@@ -434,25 +330,18 @@ export function HomeShowcaseSections({
         </div>
       </section>
 
-      {/* ===================================================================
-          HORIZONTAL GLIDE 4-CATEGORY SHOWCASE (Hands control cleanly to vertical scroll)
-         =================================================================== */}
-      <section className="bg-gradient-to-b from-ivory-50/60 via-white to-ivory-50 py-16">
+      {/* CATEGORY GLIDE (clean photo tiles with brand marks, zero fluff) */}
+      <section className="bg-ivory-50 py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-                Unisex From the First Screen
-              </p>
-              <h2 className="mt-1.5 font-serif text-3xl font-semibold text-navy-900">
-                <LineReveal>Choose Your Category</LineReveal>
-              </h2>
-            </div>
+            <h2 className="font-serif text-4xl font-extrabold text-navy-900">
+              <LineReveal>Pick a section</LineReveal>
+            </h2>
             <Link
               href="/book"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-900 hover:text-gold-700"
+              className="inline-flex items-center gap-1.5 text-base font-bold text-navy-900 hover:text-gold-700"
             >
-              Open Guided Booking Flow
+              Book now
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -460,7 +349,7 @@ export function HomeShowcaseSections({
 
         <HorizontalGlideTrack className="mt-8">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <StaggerGrid className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible">
+            <StaggerGrid className="flex gap-5 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar lg:grid lg:grid-cols-4 lg:overflow-visible">
               {BOOKING_CATEGORIES.map((cat) => (
                 <StaggerItem
                   key={cat.id}
@@ -468,33 +357,31 @@ export function HomeShowcaseSections({
                 >
                   <Link
                     href={`/book?category=${cat.id}`}
-                    className="group block h-full overflow-hidden rounded-2xl border border-hairline bg-white be-lift hover:border-gold-500"
+                    className="group block h-full"
                   >
-                    <div className="relative aspect-[4/3] w-full bg-navy-900 overflow-hidden">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-navy-900 be-lift">
                       <GlassImageScale className="h-full w-full">
                         <Image
                           src={cat.image}
-                          alt={`${cat.label} services at Born Elite Unisex Salon & Spa`}
+                          alt={`${cat.label} at Born Elite`}
                           fill
                           sizes="(max-width: 640px) 80vw, (max-width: 1024px) 50vw, 25vw"
                           className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                         />
                       </GlassImageScale>
                     </div>
-                    <div className="p-5">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-serif text-xl font-semibold text-navy-900">
+                    <div className="mt-3.5 flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-2">
+                        <CategoryMark category={cat.id} className="h-5 w-5 text-gold-700" />
+                        <h3 className="font-serif text-2xl font-extrabold text-navy-900">
                           {cat.label}
                         </h3>
-                        <ArrowRight className="h-4 w-4 text-gold-700 transition-transform duration-300 group-hover:translate-x-1" />
                       </div>
-                      <p className="mt-1.5 text-xs text-muted leading-relaxed">
-                        {cat.tagline}
-                      </p>
-                      <p className="mt-3 text-[11px] font-semibold text-navy-800">
-                        {cat.highlights}
-                      </p>
+                      <ArrowRight className="h-5 w-5 text-navy-900 transition-transform duration-300 group-hover:translate-x-1" />
                     </div>
+                    <p className="mt-1 text-[15px] font-semibold text-muted">
+                      {cat.tagline}
+                    </p>
                   </Link>
                 </StaggerItem>
               ))}
@@ -503,164 +390,148 @@ export function HomeShowcaseSections({
         </HorizontalGlideTrack>
       </section>
 
-      {/* ===================================================================
-          CLICKABLE SECTION 14 CATALOGUE (Smooth blended ivory surface)
-         =================================================================== */}
+      {/* SERVICE & PRICE MENU (injected from Server Component) */}
       {children}
 
-      {/* Soft Gradient Bridge from Ivory Catalogue into Deep Navy Membership Band */}
+      {/* Soft blend into deep navy */}
       <div
         aria-hidden="true"
-        className="h-16 bg-gradient-to-b from-ivory-50 via-navy-900/20 to-navy-900"
+        className="h-14 bg-gradient-to-b from-ivory-50 via-navy-900/20 to-navy-900"
       />
 
-      {/* ===================================================================
-          CLUB, LOYALTY & GIFT CARDS — DEEP NAVY SHOWCASE BAND
-         =================================================================== */}
+      {/* CLUB, LOYALTY & GIFT CARDS — HAIRLINE LEDGER (NOT 3 IDENTICAL BOXED CARDS) */}
       <section className="bg-navy-900 py-20 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-400">
-              Memberships, Rewards &amp; Gifting
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
-              <LineReveal>Three Ways to Enjoy More Every Visit</LineReveal>
+          <div className="max-w-xl">
+            <h2 className="font-serif text-4xl font-extrabold sm:text-5xl">
+              <LineReveal>Save on every visit</LineReveal>
             </h2>
-            <p className="mt-3 text-sm text-white/75 sm:text-base">
-              Every card—Club ID, Walk-In Loyalty, and Gift Voucher—is issued with a unique scannable QR token and matching printed hard-copy format.
+            <p className="mt-3 text-lg font-medium text-white/80">
+              Digital QR and printed card for every plan.
             </p>
           </div>
 
-          <StaggerGrid className="mt-10 grid gap-6 lg:grid-cols-3">
-            <StaggerItem className="flex flex-col justify-between rounded-2xl border border-white/15 bg-navy-800/70 p-6 be-lift hover:border-gold-500/60">
-              <div>
-                <Crown className="h-7 w-7 text-gold-400" />
-                <h3 className="mt-4 font-serif text-2xl font-semibold">
+          <div className="mt-12 divide-y divide-white/15 border-y border-white/15">
+            <div className="grid gap-5 py-8 md:grid-cols-12 md:items-center">
+              <div className="md:col-span-4 flex items-center gap-3">
+                <MemberCardMark className="h-6 w-6 text-gold-400 shrink-0" />
+                <h3 className="font-serif text-2xl sm:text-3xl font-extrabold">
                   Born Elite Club
                 </h3>
-                <p className="mt-2 text-sm text-white/75 leading-relaxed">
-                  Join {clubTiers.map((t) => t.name).join(" or ")} for single or family cover. Enjoy reduced member pricing per visit, dry or wet mani/pedi tiers, and optional personal clippers.
-                </p>
-                <p className="mt-4 text-xs text-gold-400 font-semibold">
-                  From{" "}
+              </div>
+              <div className="md:col-span-5 text-base font-medium text-white/85">
+                {clubTiers.map((t) => t.name).join(" or ")} plan. Single or family. From{" "}
+                <strong className="text-gold-400">
                   <CountUpNumber
                     value={clubTiers[0]?.singlePriceNgn ?? 25000}
                     prefix="₦"
-                  />{" "}
-                  · Paystack Verified
-                </p>
+                  />
+                </strong>
+                .
               </div>
-              <Link
-                href="/club"
-                className="mt-6 inline-flex items-center justify-between rounded-full bg-gold-500 px-5 py-3 text-sm font-semibold text-navy-950 be-lift hover:bg-gold-400"
-              >
-                <span>Join via Paystack</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </StaggerItem>
+              <div className="md:col-span-3 md:flex md:justify-end">
+                <Link
+                  href="/club"
+                  className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-6 py-3 text-sm font-extrabold text-navy-950 be-lift hover:bg-gold-400"
+                >
+                  <span>Join club</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
 
-            <StaggerItem className="flex flex-col justify-between rounded-2xl border border-white/15 bg-navy-800/70 p-6 be-lift hover:border-gold-500/60">
-              <div>
-                <Sparkles className="h-7 w-7 text-gold-400" />
-                <h3 className="mt-4 font-serif text-2xl font-semibold">
-                  Loyalty &amp; 5-Referral Reward
+            <div className="grid gap-5 py-8 md:grid-cols-12 md:items-center">
+              <div className="md:col-span-4 flex items-center gap-3">
+                <StampMark className="h-6 w-6 text-gold-400 shrink-0" />
+                <h3 className="font-serif text-2xl sm:text-3xl font-extrabold">
+                  Walk-In Loyalty
                 </h3>
-                <p className="mt-2 text-sm text-white/75 leading-relaxed">
-                  Walk-in clients earn 1 stamp per paid visit across male, female, and spa services: 5th visit is half price, 5th visit of Round 2 is a free qualifying service—or refer 5 friends for a free service.
-                </p>
-                <p className="mt-4 text-xs text-gold-400 font-semibold">
-                  Staff-verified single-use till tokens &amp; printed cards
-                </p>
               </div>
-              <Link
-                href="/loyalty"
-                className="mt-6 inline-flex items-center justify-between rounded-full border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white be-lift hover:border-gold-400"
-              >
-                <span>View Loyalty &amp; Referrals</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </StaggerItem>
+              <div className="md:col-span-5 text-base font-medium text-white/85">
+                5th visit is half price. Or refer 5 friends for a free service.
+              </div>
+              <div className="md:col-span-3 md:flex md:justify-end">
+                <Link
+                  href="/loyalty"
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-white/35 px-6 py-3 text-sm font-extrabold text-white be-lift hover:border-gold-400 hover:text-gold-400"
+                >
+                  <span>View loyalty</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
 
-            <StaggerItem className="flex flex-col justify-between rounded-2xl border border-white/15 bg-navy-800/70 p-6 be-lift hover:border-gold-500/60">
-              <div>
-                <Gift className="h-7 w-7 text-gold-400" />
-                <h3 className="mt-4 font-serif text-2xl font-semibold">
-                  Gift Cards (Digital &amp; Print)
+            <div className="grid gap-5 py-8 md:grid-cols-12 md:items-center">
+              <div className="md:col-span-4 flex items-center gap-3">
+                <MemberCardMark className="h-6 w-6 text-gold-400 shrink-0" />
+                <h3 className="font-serif text-2xl sm:text-3xl font-extrabold">
+                  Gift Cards
                 </h3>
-                <p className="mt-2 text-sm text-white/75 leading-relaxed">
-                  Buy a single-use Born Elite voucher for yourself or gift it to someone special. Valid for 90 days with unique QR verification at the till.
-                </p>
-                <p className="mt-4 text-xs text-gold-400 font-semibold">
-                  Amount or service-based · <CountUpNumber value={90} />-day validity
-                </p>
               </div>
-              <Link
-                href="/gift-cards"
-                className="mt-6 inline-flex items-center justify-between rounded-full border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white be-lift hover:border-gold-400"
-              >
-                <span>Buy or Gift a Voucher</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </StaggerItem>
-          </StaggerGrid>
+              <div className="md:col-span-5 text-base font-medium text-white/85">
+                Buy by amount or service. Valid for{" "}
+                <CountUpNumber value={90} /> days.
+              </div>
+              <div className="md:col-span-3 md:flex md:justify-end">
+                <Link
+                  href="/gift-cards"
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-white/35 px-6 py-3 text-sm font-extrabold text-white be-lift hover:border-gold-400 hover:text-gold-400"
+                >
+                  <span>Buy gift card</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Soft Gradient Bridge from Deep Navy into Ivory Feedback Band */}
       <div
         aria-hidden="true"
-        className="h-14 bg-gradient-to-b from-navy-900 via-navy-900/20 to-ivory-50"
+        className="h-12 bg-gradient-to-b from-navy-900 via-navy-900/20 to-ivory-50"
       />
 
-      {/* ===================================================================
-          REAL PERMISSIONED TESTIMONIALS + CONTINUOUS BLEND TO FOOTER
-         =================================================================== */}
+      {/* REAL FEEDBACK ONLY (open whitespace, zero placeholder cards) */}
       <section className="bg-ivory-50 py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between border-b border-hairline pb-8">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-                Real Client Feedback (With Consent Only)
-              </p>
-              <h2 className="mt-1 font-serif text-2xl font-semibold text-navy-900">
-                <LineReveal>How Was Your Visit?</LineReveal>
+              <h2 className="font-serif text-3xl sm:text-4xl font-extrabold text-navy-900">
+                <LineReveal>Your feedback</LineReveal>
               </h2>
+              <p className="mt-2 text-base font-medium text-muted">
+                Tell us what went well or report a problem.
+              </p>
             </div>
             <Link
               href="/feedback"
-              className="inline-flex items-center gap-2 rounded-full bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white be-lift hover:bg-navy-800"
+              className="inline-flex items-center gap-2 rounded-full bg-navy-900 px-6 py-3 text-sm font-bold text-white be-lift hover:bg-navy-800 shrink-0"
             >
-              <span>Leave Feedback or Lodge a Complaint</span>
+              <span>Leave feedback</span>
               <ArrowRight className="h-4 w-4 text-gold-400" />
             </Link>
           </div>
 
-          {testimonials.length > 0 ? (
-            <StaggerGrid className="mt-8 grid gap-4 md:grid-cols-3">
+          {testimonials.length > 0 && (
+            <StaggerGrid className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
               {testimonials.slice(0, 6).map((t) => (
                 <StaggerItem
                   key={t.id}
-                  className="rounded-2xl border border-hairline bg-white p-5 be-lift"
+                  className="border-l-2 border-gold-500 pl-5 space-y-2"
                 >
-                  <div className="flex items-center gap-1 text-gold-500">
-                    {Array.from({ length: t.rating }).map((_, idx) => (
-                      <Star key={idx} className="h-4 w-4 fill-current" />
-                    ))}
-                  </div>
-                  <p className="mt-3 text-sm text-navy-900 leading-relaxed">
+                  <p className="text-sm font-extrabold text-gold-700">
+                    {t.rating} / 5
+                  </p>
+                  <p className="text-base font-semibold text-navy-900 leading-snug">
                     &ldquo;{t.message}&rdquo;
                   </p>
-                  <p className="mt-3 text-xs font-semibold text-muted">
+                  <p className="text-sm font-bold text-muted">
                     {t.customerName}
-                    {t.serviceName ? ` · ${t.serviceName}` : ""}
+                    {t.serviceName ? `, ${t.serviceName}` : ""}
                   </p>
                 </StaggerItem>
               ))}
             </StaggerGrid>
-          ) : (
-            <div className="mt-6 rounded-2xl border border-hairline bg-white p-6 text-sm text-muted">
-              No synthetic or placeholder testimonials are displayed here. Positive remarks submitted with explicit customer consent and approved by management appear automatically in this section.
-            </div>
           )}
         </div>
       </section>

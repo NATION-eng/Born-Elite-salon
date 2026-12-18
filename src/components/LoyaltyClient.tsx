@@ -8,9 +8,9 @@ import {
   Loader2,
   QrCode,
   ShieldCheck,
-  Sparkles,
   UserPlus,
 } from "lucide-react";
+import { StampMark } from "@/components/BrandMarks";
 import { CelebrationCheck } from "@/components/motion/GlassPrimitives";
 import { QrCodeDisplay } from "./QrCodeDisplay";
 import {
@@ -159,7 +159,7 @@ export function LoyaltyClient({
             4 Visits → 5th Visit Half Price
           </h2>
           <p className="mt-2 text-xs text-muted leading-relaxed">
-            Every qualifying paid walk-in visit—whether barbing, female braiding, hair, nails, lashes, or spa—earns 1 stamp. Your 5th visit is half price.
+            Every paid walk-in visit earns 1 stamp. Your 5th visit is half price.
           </p>
         </div>
 
@@ -327,7 +327,7 @@ export function LoyaltyClient({
                 {claiming ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Sparkles className="h-4 w-4 text-gold-400" />
+                  <StampMark className="h-4 w-4 text-gold-400" />
                 )}
                 Claim Verified Visit Stamp
               </button>
@@ -343,7 +343,7 @@ export function LoyaltyClient({
                 >
                   {claimedResult.isFirstVisit && (
                     <div className="rounded-[10px] bg-gold-500/15 border border-gold-500/40 p-3 text-xs font-semibold text-navy-900">
-                      Welcome to Born Elite Unisex Salon &amp; Spa! Congratulations on your first recorded visit — your digital loyalty card is active.
+                      Welcome to Born Elite. Your digital loyalty card is active.
                     </div>
                   )}
 
@@ -556,7 +556,7 @@ export function LoyaltyClient({
                   className="mt-0.5 accent-navy-900"
                 />
                 <span>
-                  I confirm my referred friend consented to sharing their name and phone for referral verification (never used for marketing without their consent — NDPA 2023).
+                  I confirm my friend agreed to share their name and phone for referral checks (NDPA 2023).
                 </span>
               </label>
 

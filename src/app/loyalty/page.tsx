@@ -17,14 +17,11 @@ export default async function LoyaltyPage() {
     <div className="bg-ivory-50 min-h-screen py-12">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl mb-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-            Walk-In Customers Only
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold text-navy-900 sm:text-4xl">
-            Born Elite Loyalty &amp; Referrals
+          <h1 className="font-serif text-4xl font-extrabold text-navy-900 sm:text-5xl">
+            Loyalty &amp; Referrals
           </h1>
-          <p className="mt-2 text-sm text-muted sm:text-base">
-            Every qualifying paid visit—male grooming, female hair &amp; braiding, nails, lashes, or spa—counts equally toward half-price and free service rewards.
+          <p className="mt-2 text-lg font-medium text-muted">
+            For walk-in clients. 5th visit is half price. Refer 5 friends for a free service.
           </p>
         </div>
 

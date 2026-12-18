@@ -4,14 +4,13 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarCheck,
-  Crown,
   Gift,
   Loader2,
   LogOut,
   MessageSquare,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
+import { MemberCardMark, StampMark } from "@/components/BrandMarks";
 import { QrCodeDisplay } from "@/components/QrCodeDisplay";
 import { AnimatePresence, motion } from "framer-motion";
 import { DURATION, EASE_CALM, EASE_GLASS, SHAKE_KEYFRAMES } from "@/lib/motion";
@@ -301,9 +300,9 @@ export default function CustomerAccountPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-hairline bg-white p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-semibold text-navy-900 inline-flex items-center gap-2">
-                <Crown className="h-5 w-5 text-gold-700" />
-                My Club Membership Cards
+              <h2 className="font-serif text-xl font-extrabold text-navy-900 inline-flex items-center gap-2">
+                <MemberCardMark className="h-5 w-5 text-gold-700" />
+                Club cards
               </h2>
               <Link href="/club" className="text-xs font-semibold text-gold-700 hover:underline">
                 Join / Upgrade
@@ -342,9 +341,9 @@ export default function CustomerAccountPage() {
 
           <div className="rounded-2xl border border-hairline bg-white p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-semibold text-navy-900 inline-flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-gold-700" />
-                Walk-In Loyalty &amp; Referrals
+              <h2 className="font-serif text-xl font-extrabold text-navy-900 inline-flex items-center gap-2">
+                <StampMark className="h-5 w-5 text-gold-700" />
+                Loyalty &amp; referrals
               </h2>
               <Link href="/loyalty" className="text-xs font-semibold text-gold-700 hover:underline">
                 Claim Till Code

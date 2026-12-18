@@ -6,7 +6,6 @@ import { motion } from "framer-motion";
 import { useHydratedReducedMotion } from "./motion/useHydratedReducedMotion";
 import {
   AlertTriangle,
-  Crown,
   Loader2,
   Plus,
   Printer,
@@ -15,6 +14,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { MemberCardMark } from "./BrandMarks";
 import { CelebrationCheck } from "@/components/motion/GlassPrimitives";
 import { BrandLogo } from "./BrandLogo";
 import { QrCodeDisplay } from "./QrCodeDisplay";
@@ -219,7 +219,7 @@ export function ClubMembershipClient({
                   Paystack Confirmed
                 </p>
                 <h2 className="font-serif text-2xl font-semibold text-navy-900">
-                  Club Membership Active — Digital ID Issued
+                  Club membership active. Digital ID issued.
                 </h2>
               </div>
             </div>
@@ -386,7 +386,7 @@ export function ClubMembershipClient({
               <div>
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-gold-400">
-                    <Crown className="h-4 w-4 text-gold-500" />
+                    <MemberCardMark className="h-4 w-4 text-gold-500" />
                     {tier.id === "higher"
                       ? "Higher Tier (Name TBD)"
                       : "Core Tier"}
@@ -732,9 +732,9 @@ export function ClubMembershipClient({
               Paystack Checkout Summary
             </div>
 
-            <h3 className="font-serif text-2xl font-semibold">
-              {selectedTier.name} —{" "}
-              <span className="capitalize">{membershipType}</span>
+            <h3 className="font-serif text-2xl font-extrabold">
+              {selectedTier.name} (
+              <span className="capitalize">{membershipType}</span>)
             </h3>
 
             <div className="space-y-2.5 border-t border-b border-white/15 py-4 text-sm">

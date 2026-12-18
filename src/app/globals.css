@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  /* Born Elite Core Design Tokens (Navy, Gold & White — PRD Sec 2 & 15) */
+  /* Born Elite Design System — Navy, Gold & White, 3 Radii, Bold Type Scale */
   --be-navy-950: #06101f;
   --be-navy-900: #081629;
   --be-navy-800: #0b1f3a;
   --be-navy-700: #132b4c;
   --be-gold-400: #d9b65f;
   --be-gold-500: #c8a24a;
-  --be-gold-700: #8c6a1b; /* WCAG AA >= 4.5:1 on white/ivory */
+  --be-gold-700: #856315; /* High contrast >= 5:1 on white/ivory */
   --be-ivory-50: #faf9f6;
-  --be-ivory-100: #f3efe6;
+  --be-ivory-100: #f2eee4;
   --be-white: #ffffff;
-  --be-ink: #0e1726;
-  --be-muted: #525d6e;
-  --be-border: #e4dfd5;
-  --be-radius-card: 16px;
+  --be-ink: #0b1320;
+  --be-muted: #394455;
+  --be-border: #dcd5c8;
   --be-radius-control: 10px;
+  --be-radius-card: 16px;
   --be-radius-pill: 9999px;
   --be-ease-glass: cubic-bezier(0.16, 1, 0.3, 1);
   --be-ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
@@ -66,9 +66,15 @@ body {
   background: var(--be-white);
   color: var(--be-ink);
   font-family: var(--font-sans);
-  line-height: 1.6;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.55;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.02em;
 }
 
 /* Editorial button & card transitions (2-4px lift max, soft shadow deepening, zero neon glow) */

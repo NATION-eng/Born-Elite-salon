@@ -6,7 +6,6 @@ import {
   BarChart3,
   Camera,
   CheckCircle2,
-  Crown,
   Download,
   ExternalLink,
   Image as ImageIcon,
@@ -20,6 +19,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { MemberCardMark } from "./BrandMarks";
 import { QrCodeDisplay } from "./QrCodeDisplay";
 import type { CatalogueItem } from "@/lib/catalogue";
 import {
@@ -274,7 +274,7 @@ export function AdminDashboardClient() {
         },
         () => {}
       ).catch(() => {
-        setToast("Camera unavailable — use manual QR code or phone search below.");
+        setToast("Camera unavailable. Use manual QR code or phone search below.");
         setScannerOpen(false);
       });
     });
@@ -359,7 +359,7 @@ export function AdminDashboardClient() {
       showToast(
         err instanceof Error
           ? `${err.message} Changes rolled back.`
-          : "Update failed — rolled back.",
+          : "Update failed, rolled back.",
         "error"
       );
     } finally {
@@ -506,7 +506,7 @@ export function AdminDashboardClient() {
     };
     if (res.ok && json.ok && json.membership) {
       setEnrolMsg(
-        `Enrolled ${json.membership.fullName} (${json.membership.membershipNumber}) — digital ID active & printed ID queued.`
+        `Enrolled ${json.membership.fullName} (${json.membership.membershipNumber}). Digital ID active and printed card queued.`
       );
       setEnrolName("");
       setEnrolPhone("");
@@ -528,7 +528,7 @@ export function AdminDashboardClient() {
         body: JSON.stringify({
           action: "replace_lost_card",
           cardId,
-          reason: "Customer reported card lost — replaced via admin",
+          reason: "Card reported lost and replaced by admin",
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
@@ -595,7 +595,7 @@ export function AdminDashboardClient() {
       showToast(
         err instanceof Error
           ? `${err.message} Rolled back.`
-          : "Referral update failed — rolled back.",
+          : "Referral update failed, rolled back.",
         "error"
       );
     } finally {
@@ -672,7 +672,7 @@ export function AdminDashboardClient() {
       showToast(
         err instanceof Error
           ? `${err.message} Reverted.`
-          : "Feedback update blocked — reverted.",
+          : "Feedback update blocked, reverted.",
         "error"
       );
     } finally {
@@ -746,7 +746,7 @@ export function AdminDashboardClient() {
               >
                 {INITIAL_STAFF.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} — {s.roleLabel}
+                    {s.name} ({s.roleLabel})
                   </option>
                 ))}
               </select>
@@ -1097,7 +1097,7 @@ export function AdminDashboardClient() {
                     {tillResult.deactivatedAlert && (
                       <div className="rounded-[10px] bg-red-600 p-3 text-white font-bold flex items-center gap-2">
                         <ShieldAlert className="h-5 w-5 shrink-0" />
-                        DEACTIVATED / REPLACED CARD — DO NOT HONOUR!
+                        DEACTIVATED OR REPLACED CARD. DO NOT HONOUR.
                       </div>
                     )}
                     <p>
@@ -1266,7 +1266,7 @@ export function AdminDashboardClient() {
               className="lg:col-span-5 rounded-2xl border border-hairline bg-white p-6 space-y-3"
             >
               <div className="flex items-center gap-2 text-gold-700 text-xs font-bold uppercase tracking-widest">
-                <Crown className="h-4 w-4" />
+                <MemberCardMark className="h-4 w-4" />
                 In-Salon Enrolment (C-08)
               </div>
               <h2 className="font-serif text-xl font-semibold text-navy-900">
@@ -1657,7 +1657,7 @@ export function AdminDashboardClient() {
                         )}
                       </div>
                       <span className="text-muted">
-                        {formatLagosDateTime(f.createdAt)} · {f.rating}/5 ★
+                        {formatLagosDateTime(f.createdAt)} · {f.rating}/5
                       </span>
                     </div>
 
@@ -2322,7 +2322,7 @@ export function AdminDashboardClient() {
                     </span>
                     <strong className="text-navy-900">
                       {detailMember.clipperStorageStatus ??
-                        "Included — tagged at station"}
+                        "Included, tagged at station"}
                     </strong>
                   </div>
                 )}
