@@ -21,17 +21,66 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+function resolveSiteUrl(): URL {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) {
+    return new URL(explicit.startsWith("http") ? explicit : `https://${explicit}`);
+  }
+  const prodHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (prodHost) {
+    return new URL(`https://${prodHost}`);
+  }
+  const vercelHost = process.env.VERCEL_URL?.trim();
+  if (vercelHost) {
+    return new URL(`https://${vercelHost}`);
+  }
+  return new URL("https://born-elite-salon.vercel.app");
+}
+
+const siteUrl = resolveSiteUrl();
+const shareDescription =
+  "Book cuts, braids, nails, lashes and spa treatments online. Club membership, loyalty rewards and gift cards.";
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl,
   title: {
     default: `${BRAND.name} | ${BRAND.slogan}`,
     template: `%s | ${BRAND.shortName} Unisex Salon & Spa`,
   },
-  description:
-    "Book ahead online for male grooming, female hair & braiding, kids cuts, spa, lashes, nails, club membership, loyalty rewards, and gift cards.",
+  description: shareDescription,
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: BRAND.name,
+    title: `${BRAND.name} | ${BRAND.slogan}`,
+    description: shareDescription,
+    images: [
+      {
+        url: "/images/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: BRAND.name,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${BRAND.name} | ${BRAND.slogan}`,
+    description: shareDescription,
+    images: ["/images/og-image.jpg"],
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+    shortcut: "/favicon.ico",
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#081629",
+  themeColor: "#002768",
   width: "device-width",
   initialScale: 1,
 };

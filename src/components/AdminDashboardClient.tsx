@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { MemberCardMark } from "./BrandMarks";
+import { BrandLogo } from "./BrandLogo";
 import { QrCodeDisplay } from "./QrCodeDisplay";
 import type { CatalogueItem } from "@/lib/catalogue";
 import {
@@ -718,6 +719,9 @@ export function AdminDashboardClient() {
     return (
       <div className="min-h-screen bg-ivory-50 py-14 px-4">
         <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-white p-6 sm:p-8 shadow-sm">
+          <div className="mb-5">
+            <BrandLogo variant="on-light" size="md" />
+          </div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold-700">
             <ShieldCheck className="h-4 w-4" />
             Role-Based Staff &amp; Admin Access
@@ -831,8 +835,10 @@ export function AdminDashboardClient() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Top Bar + Database Mode Banner */}
         <div className="flex flex-col gap-4 rounded-2xl bg-navy-900 p-6 text-white sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <BrandLogo variant="on-dark" size="sm" className="shrink-0" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="rounded-full bg-gold-500 px-2.5 py-0.5 font-bold text-navy-950 uppercase">
                 {viewer.roleLabel}
               </span>
@@ -846,6 +852,7 @@ export function AdminDashboardClient() {
             <h1 className="mt-2 font-serif text-2xl font-semibold">
               {viewer.name}
             </h1>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
